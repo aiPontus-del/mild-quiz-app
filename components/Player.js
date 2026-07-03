@@ -152,9 +152,48 @@ function Locked() {
   );
 }
 
-export function PlayerAnswer({ qLabel, timeLeft, locked, paused, type, choiceCount, choices, double, onSubmit }) {
+export function PlayerAnswer({ qLabel, timeLeft, locked, paused, type, choiceCount, choices, min, max, unit, double, onSubmit }) {
   const [sel, setSel] = useState([]);
-  useEffect(() => { setSel([]); }, [qLabel]);
+  const [guess, setGuess] = useState(null);
+  useEffect(() => { setSel([]); setGuess(null); }, [qLabel]);
+
+  if (type === 'closest') {
+    const lo = Number(min) || 0, hi = Number(max) || 100;
+    const val = guess == null ? Math.round((lo + hi) / 2) : guess;
+    const step = (d) => setGuess(Math.max(lo, Math.min(hi, val + d)));
+    const nudge = { border: 'none', cursor: 'pointer', borderRadius: 16, background: 'rgba(255,255,255,.12)', color: '#fff', fontSize: 26, fontWeight: 800, width: 62, height: 54, flex: 'none' };
+    return (
+      <Phone>
+        <div style={{ padding: '40px 20px 16px', display: 'flex', flexDirection: 'column', height: '100%' }}>
+          <Header qLabel={qLabel} timeLeft={timeLeft} double={double} />
+          {paused ? <Paused /> : locked ? <Locked /> : (
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 16, color: '#fff' }}>
+              <div style={{ textAlign: 'center' }}>
+                <div className="mono" style={{ fontSize: 52, fontWeight: 700, lineHeight: 1 }}>{val}{unit ? <span style={{ fontSize: 20, opacity: .7 }}> {unit}</span> : null}</div>
+                <div className="mono" style={{ fontSize: 11, color: '#7C7C7C', letterSpacing: '.12em', textTransform: 'uppercase', marginTop: 8 }}>Närmast vinner</div>
+              </div>
+              <input type="range" min={lo} max={hi} step={1} value={val} onChange={(e) => setGuess(Number(e.target.value))}
+                style={{ width: '100%', accentColor: '#00C9AC', height: 32 }} />
+              <div className="mono" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#7C7C7C' }}>
+                <span>{lo}</span><span>{hi}</span>
+              </div>
+              <div style={{ display: 'flex', gap: 10 }}>
+                <button className="qz-press" style={nudge} onClick={() => step(-1)}>−</button>
+                <button className="qz-press" onClick={() => onSubmit(val)}
+                  style={{ flex: 1, border: 'none', cursor: 'pointer', background: 'linear-gradient(180deg,#00C9AC,#00A58F)', color: '#04211c', borderRadius: 16, fontSize: 18, fontWeight: 800 }}>
+                  Skicka svar →
+                </button>
+                <button className="qz-press" style={nudge} onClick={() => step(1)}>+</button>
+              </div>
+            </div>
+          )}
+          <div className="mono" style={{ textAlign: 'center', fontSize: 11, color: '#5C5C5C', paddingTop: 12 }}>
+            Dra i reglaget eller finjustera med − / +
+          </div>
+        </div>
+      </Phone>
+    );
+  }
 
   if (type === 'truefalse') {
     return (
@@ -213,14 +252,20 @@ export function PlayerAnswer({ qLabel, timeLeft, locked, paused, type, choiceCou
   );
 }
 
-export function PlayerFeedback({ correct, points, bonus, streak, double, score, rank }) {
+export function PlayerFeedback({ correct, points, bonus, streak, double, score, rank, guess, answer, dist, unit }) {
+  const isClosest = guess != null;
   const bg = correct ? 'linear-gradient(160deg,#00C9AC,#00997F)' : 'linear-gradient(160deg,#EF5350,#C62828)';
   return (
     <Phone bg={bg}>
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '40px 30px', color: '#fff' }}>
-        <div style={{ width: 100, height: 100, borderRadius: '50%', background: 'rgba(255,255,255,.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 52, fontWeight: 900, marginBottom: 20, animation: 'qzPop .5s ease both' }}>{correct ? '✓' : '✕'}</div>
-        <h1 style={{ fontSize: 36, fontWeight: 900, letterSpacing: '-.03em', margin: '0 0 6px' }}>{correct ? 'Rätt!' : 'Tyvärr'}</h1>
-        <div className="mono" style={{ fontSize: 42, fontWeight: 700, marginBottom: 8, animation: 'qzRise .4s ease .12s both' }}>{correct ? `+${points}` : '+0'}</div>
+        <div style={{ width: 100, height: 100, borderRadius: '50%', background: 'rgba(255,255,255,.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 52, fontWeight: 900, marginBottom: 20, animation: 'qzPop .5s ease both' }}>{correct ? (isClosest ? '🎯' : '✓') : '✕'}</div>
+        <h1 style={{ fontSize: 36, fontWeight: 900, letterSpacing: '-.03em', margin: '0 0 6px' }}>{correct ? (isClosest ? 'Närmast!' : 'Rätt!') : 'Tyvärr'}</h1>
+        {isClosest && (
+          <div className="mono" style={{ fontSize: 13, opacity: .95, marginBottom: 6 }}>
+            Rätt svar: <strong>{answer}{unit ? ` ${unit}` : ''}</strong> · Du: {guess}{dist > 0 ? ` (${dist} ifrån)` : ' — mitt i prick!'}
+          </div>
+        )}
+        <div className="mono" style={{ fontSize: 42, fontWeight: 700, marginBottom: 8, animation: 'qzRise .4s ease .12s both' }}>{`+${points || 0}`}</div>
         {correct && (bonus > 0 || double) && (
           <div className="mono" style={{ fontSize: 12, opacity: .95, marginBottom: 18 }}>
             {streak > 1 && <span style={{ display: 'inline-block', animation: 'qzWiggle .55s ease .5s both' }}>🔥 {streak} i rad · +{bonus} bonus</span>}{streak > 1 && double && ' · '}{double && <span>×2 dubbla poäng</span>}

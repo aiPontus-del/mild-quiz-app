@@ -78,8 +78,8 @@ function PlayerInner() {
   if (phase === 'join') return <Center><PlayerJoin onJoin={join} error={error} initialPin={initialPin} /></Center>;
   if (phase === 'waiting') return <Center><PlayerWaiting name={name} avatar={avatar} /></Center>;
   if (phase === 'preview') return <Center><PlayerPreview qIndex={q.qIndex} total={q.total} double={q.double} /></Center>;
-  if (phase === 'question') return <Center><PlayerAnswer qLabel={`Fråga ${q.qIndex + 1} · ${name}`} timeLeft={timeLeft} locked={locked} paused={paused} type={q.type} choiceCount={q.choices.length} choices={q.choices} double={q.double} onSubmit={submit} /></Center>;
-  if (phase === 'results') return <Center><PlayerFeedback correct={result.correct} points={result.points} bonus={result.bonus} streak={result.streak} double={result.double} score={result.score} rank={result.rank} /></Center>;
+  if (phase === 'question') return <Center><PlayerAnswer qLabel={`Fråga ${q.qIndex + 1} · ${name}`} timeLeft={timeLeft} locked={locked} paused={paused} type={q.type} choiceCount={(q.choices || []).length} choices={q.choices} min={q.min} max={q.max} unit={q.unit} double={q.double} onSubmit={submit} /></Center>;
+  if (phase === 'results') return <Center><PlayerFeedback correct={result.correct} points={result.points} bonus={result.bonus} streak={result.streak} double={result.double} score={result.score} rank={result.rank} guess={result.guess} answer={result.answer} dist={result.dist} unit={result.unit} /></Center>;
   if (phase === 'over') return <Center><PlayerWaiting name={name} avatar={avatar} title="Spelet är slut" subtitle="Tack för att du spelade! Kolla storbilden för vinnaren." /></Center>;
   return null;
 }

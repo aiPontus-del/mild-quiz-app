@@ -130,7 +130,7 @@ export default function HostPage() {
   const toggleMute = () => { const m = !muted; setMuted(m); mutedRef.current = m; Sound.setMuted(m); if (!m) Sound.startMusic(); };
   const toggleFs = () => { if (typeof document === 'undefined') return; if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); };
 
-  const resultsQuestion = { text: q.text, type: results.type, choices: results.choices.length ? results.choices : q.choices, correct: results.correct, double: results.double };
+  const resultsQuestion = { text: q.text, type: results.type, choices: (results.choices && results.choices.length) ? results.choices : (q.choices || []), correct: results.correct, double: results.double, min: q.min, max: q.max };
   const inGame = phase === 'question' || phase === 'preview' || phase === 'countdown';
 
   return (
@@ -144,7 +144,7 @@ export default function HostPage() {
       {phase === 'countdown' && <HostCountdown n={count} />}
       {phase === 'preview' && <HostPreview question={q} qIndex={q.qIndex} total={q.total} />}
       {phase === 'question' && <HostQuestion qIndex={q.qIndex} total={q.total} question={q} timeLeft={timeLeft} timeLimit={q.timeLimit} answeredCount={answered.count} playerCount={answered.total || players.length} paused={paused} />}
-      {phase === 'results' && <HostResults question={resultsQuestion} distribution={results.distribution} leaderboard={results.leaderboard.slice(0, 5)} onNext={next} isLast={results.isLast} />}
+      {phase === 'results' && <HostResults question={resultsQuestion} distribution={results.distribution || []} leaderboard={results.leaderboard.slice(0, 5)} onNext={next} isLast={results.isLast} answer={results.answer} unit={results.unit} guesses={results.guesses} />}
       {phase === 'winner' && <HostWinner podium={podium} onRestart={restart} onNewGame={resetGame} />}
     </main>
   );

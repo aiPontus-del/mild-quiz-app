@@ -159,19 +159,33 @@ export function HostQuestion({ qIndex, total, question, timeLeft, timeLimit, ans
         <h1 style={{ fontSize: 'clamp(22px,2.8vw,38px)', fontWeight: 800, letterSpacing: '-.025em', lineHeight: 1.1, textAlign: 'center', margin: '4px auto 14px', maxWidth: '22ch' }}>{question.text}</h1>
         {question.type === 'multi' && <p className="mono" style={{ textAlign: 'center', color: '#9A988E', fontSize: 12, marginBottom: 14, textTransform: 'uppercase', letterSpacing: '.1em' }}>Välj alla rätta svar</p>}
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-          {question.choices.map((c, i) => <OptionTile key={i} i={i} text={c} type={question.type} />)}
-        </div>
+        {question.type === 'closest' ? (
+          <div style={{ maxWidth: 620, margin: '14px auto 6px', animation: 'qzRise .38s ease both' }}>
+            <p className="mono" style={{ textAlign: 'center', color: '#9A988E', fontSize: 12, textTransform: 'uppercase', letterSpacing: '.1em', marginBottom: 18 }}>
+              Gissa på skalan — närmast vinner
+            </p>
+            <div style={{ height: 16, borderRadius: 8, background: 'linear-gradient(90deg,#3FA4F5,#00BFA5)' }} />
+            <div className="mono" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 20, fontWeight: 700, marginTop: 10 }}>
+              <span>{question.min}{question.unit ? ` ${question.unit}` : ''}</span>
+              <span>{question.max}{question.unit ? ` ${question.unit}` : ''}</span>
+            </div>
+          </div>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+            {question.choices.map((c, i) => <OptionTile key={i} i={i} text={c} type={question.type} />)}
+          </div>
+        )}
 
       </div>
     </Card>
   );
 }
 
-export function HostResults({ question, distribution, leaderboard, onNext, isLast }) {
-  const max = Math.max(1, ...distribution);
+export function HostResults({ question, distribution, leaderboard, onNext, isLast, answer, unit, guesses }) {
+  const max = Math.max(1, ...(distribution && distribution.length ? distribution : [1]));
   const correctSet = Array.isArray(question.correct) ? new Set(question.correct) : new Set([question.correct]);
   const isTF = question.type === 'truefalse';
+  const isClosest = question.type === 'closest';
   return (
     <Card>
       <div style={{ padding: '32px 38px 36px' }}>
@@ -180,6 +194,28 @@ export function HostResults({ question, distribution, leaderboard, onNext, isLas
         </div>
         <h2 style={{ fontSize: 26, fontWeight: 800, margin: '8px 0 20px' }}>{question.text}</h2>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 320px', gap: 26 }}>
+          {isClosest ? (
+            <div>
+              <div style={{ textAlign: 'center', marginBottom: 18 }}>
+                <div className="mono" style={{ fontSize: 11, letterSpacing: '.14em', textTransform: 'uppercase', color: '#9A988E' }}>Rätt svar</div>
+                <div className="mono" style={{ fontSize: 56, fontWeight: 700, color: '#00A58F', lineHeight: 1.1, animation: 'qzPop .5s ease both' }}>
+                  {answer}{unit ? <span style={{ fontSize: 24, color: '#9A988E' }}> {unit}</span> : null}
+                </div>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {(guesses || []).slice(0, 5).map((g, i) => (
+                  <div key={g.id} style={{ display: 'flex', alignItems: 'center', gap: 10, background: i === 0 ? 'rgba(0,191,165,.12)' : '#F4F3EF', borderRadius: 12, padding: '8px 14px', animation: 'qzRise .35s ease both', animationDelay: `${i * 80}ms` }}>
+                    {i === 0 && <span style={{ fontSize: 16 }}>🎯</span>}
+                    <Avatar avatar={g.avatar} initial={g.initial} color={g.color} size={26} />
+                    <span style={{ flex: 1, fontWeight: 600, fontSize: 14 }}>{g.name}</span>
+                    <span className="mono" style={{ fontSize: 14 }}>{g.guess}{unit ? ` ${unit}` : ''}</span>
+                    <span className="mono" style={{ fontSize: 12, color: '#9A988E', width: 70, textAlign: 'right' }}>{g.dist === 0 ? 'prick!' : `${g.dist} ifrån`}</span>
+                  </div>
+                ))}
+                {(!guesses || guesses.length === 0) && <p className="mono" style={{ color: '#9A988E', fontSize: 13, textAlign: 'center' }}>Inga gissningar hann in…</p>}
+              </div>
+            </div>
+          ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {question.choices.map((c, i) => {
               const right = correctSet.has(i);
@@ -202,6 +238,7 @@ export function HostResults({ question, distribution, leaderboard, onNext, isLas
               );
             })}
           </div>
+          )}
 
           <div style={{ background: '#F4F3EF', borderRadius: 20, padding: 20 }}>
             <h3 style={{ margin: '0 0 12px', fontSize: 16 }}>Topplista</h3>

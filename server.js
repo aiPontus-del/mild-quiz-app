@@ -70,10 +70,11 @@ app.prepare().then(async () => {
     if (room.previewT) { clearTimeout(room.previewT); room.previewT = null; }
   }
   function questionPublic(q, qIndex, total, extra) {
-    return Object.assign({ qIndex, total, text: q.text, type: q.type, choices: q.choices, image: q.image, video: q.video, double: q.double, timeLimit: q.timeLimit }, extra || {});
+    return Object.assign({ qIndex, total, text: q.text, type: q.type, choices: q.choices, image: q.image, video: q.video, double: q.double, timeLimit: q.timeLimit, min: q.min, max: q.max, unit: q.unit }, extra || {});
   }
   function shuffleArr(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
   function shuffledQuestion(q) {
+    if (q.type === 'closest') return { type: q.type, text: q.text, image: q.image, video: q.video, double: q.double, timeLimit: q.timeLimit, answer: q.answer, min: q.min, max: q.max, unit: q.unit || null };
     if (q.type === 'truefalse') return { type: q.type, text: q.text, image: q.image, video: q.video, double: q.double, timeLimit: q.timeLimit, choices: q.choices, correct: q.correct };
     const order = shuffleArr([...Array(q.choices.length).keys()]);
     const choices = order.map((i) => q.choices[i]);
@@ -85,6 +86,15 @@ app.prepare().then(async () => {
   function currentQ(room) { return room.activeQ || room.quiz.questions[room.qIndex]; }
   function resultsSnapshot(room) {
     const q = currentQ(room);
+    if (q.type === 'closest') {
+      const guesses = [];
+      for (const p of room.players.values()) {
+        const a = room.answers.get(p.id);
+        if (a != null) guesses.push({ id: p.id, name: p.name, initial: p.initial, color: p.color, avatar: p.avatar || null, guess: a.answer, dist: Math.abs(a.answer - q.answer), points: p.last ? p.last.points : 0 });
+      }
+      guesses.sort((x, y) => x.dist - y.dist);
+      return { qIndex: room.qIndex, type: 'closest', answer: q.answer, unit: q.unit || null, guesses, leaderboard: leaderboard(room), isLast: room.qIndex + 1 >= room.quiz.questions.length, double: q.double };
+    }
     const dist = q.choices.map(() => 0);
     for (const [id, a] of room.answers.entries()) {
       const sel = Array.isArray(a.answer) ? a.answer : [a.answer];
@@ -128,6 +138,36 @@ app.prepare().then(async () => {
     room.phase = 'results';
     const q = currentQ(room);
     const limitMs = q.timeLimit * 1000;
+    if (q.type === 'closest') {
+      const range = Math.max(1, q.max - q.min);
+      let best = Infinity;
+      for (const a of room.answers.values()) { const d = Math.abs(a.answer - q.answer); if (d < best) best = d; }
+      for (const p of room.players.values()) {
+        const a = room.answers.get(p.id);
+        if (a != null) {
+          const d = Math.abs(a.answer - q.answer);
+          const isClosest = d === best;
+          const base = Math.round(1000 * Math.pow(1 - Math.min(1, d / range), 2));
+          let bonus = 0;
+          if (isClosest) { bonus = Math.min(p.streak, 5) * 100; }
+          let pts = base + bonus; if (q.double) pts *= 2;
+          p.score += pts;
+          p.streak = isClosest ? p.streak + 1 : 0;
+          p.last = { correct: isClosest, points: pts, base, bonus, streak: p.streak, double: q.double, guess: a.answer, answer: q.answer, dist: d, unit: q.unit || null };
+        } else {
+          p.streak = 0;
+          p.last = { correct: false, points: 0, base: 0, bonus: 0, streak: 0, double: q.double, guess: null, answer: q.answer, dist: null, unit: q.unit || null };
+        }
+      }
+      const snap = resultsSnapshot(room);
+      io.to(room.pin).emit('game:results', snap);
+      for (const p of room.players.values()) {
+        const rank = 1 + snap.leaderboard.filter((x) => x.score > p.score).length;
+        if (p.socketId) io.to(p.socketId).emit('you:result', Object.assign({ score: p.score, rank }, p.last));
+      }
+      persist(room);
+      return;
+    }
     for (const p of room.players.values()) {
       const a = room.answers.get(p.id);
       if (a && isCorrect(a.answer, q)) {
@@ -347,7 +387,10 @@ app.prepare().then(async () => {
       const q = currentQ(room);
       const n = (q.choices && q.choices.length) || 2;
       const okIdx = (x) => Number.isInteger(x) && x >= 0 && x < n;
-      if (q.type === 'multi') {
+      if (q.type === 'closest') {
+        if (typeof answer !== 'number' || !isFinite(answer)) return;
+        answer = Math.max(q.min, Math.min(q.max, Math.round(answer)));
+      } else if (q.type === 'multi') {
         if (!Array.isArray(answer) || answer.length === 0 || answer.length > n) return;
         answer = [...new Set(answer)];
         if (!answer.every(okIdx)) return;

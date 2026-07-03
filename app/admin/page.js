@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 
 const SHAPE_COLORS = ['#3FA4F5', '#FFAE38', '#EF5350', '#00BFA5'];
-const blankQuestion = () => ({ type: 'single', text: '', choices: ['', '', '', ''], correct: 0, timeLimit: 20, image: '', video: '', double: false });
+const blankQuestion = () => ({ type: 'single', text: '', choices: ['', '', '', ''], correct: 0, answer: '', min: 0, max: 100, unit: '', timeLimit: 20, image: '', video: '', double: false });
 const blankQuiz = () => ({ id: '', title: '', description: '', questions: [blankQuestion()] });
 
 const label = { fontFamily: "'JetBrains Mono',monospace", fontSize: 11, letterSpacing: '.12em', textTransform: 'uppercase', color: '#9A988E' };
@@ -53,8 +53,9 @@ export default function AdminPage() {
       questions: (q.questions || []).map((x) => ({
         type: x.type || 'single',
         text: x.text || '',
-        choices: x.type === 'truefalse' ? ['', '', '', ''] : (x.choices || ['', '', '', '']).concat(['', '', '', '']).slice(0, 4),
+        choices: (x.type === 'truefalse' || x.type === 'closest') ? ['', '', '', ''] : (x.choices || ['', '', '', '']).concat(['', '', '', '']).slice(0, 4),
         correct: x.correct,
+        answer: x.answer ?? '', min: x.min ?? 0, max: x.max ?? 100, unit: x.unit || '',
         timeLimit: x.timeLimit || 20,
         image: x.image || '', video: x.video || '', double: !!x.double,
       })),
@@ -78,7 +79,8 @@ export default function AdminPage() {
         const out = { type: q.type, text: q.text, timeLimit: Number(q.timeLimit) || 20, double: q.double };
         if (q.image) out.image = q.image;
         if (q.video) out.video = q.video;
-        if (q.type === 'truefalse') { out.correct = q.correct === 1 ? 1 : 0; }
+        if (q.type === 'closest') { out.answer = Number(q.answer); out.min = Number(q.min); out.max = Number(q.max); if (q.unit) out.unit = q.unit; }
+        else if (q.type === 'truefalse') { out.correct = q.correct === 1 ? 1 : 0; }
         else { out.choices = q.choices; out.correct = q.correct; }
         return out;
       }),
@@ -231,6 +233,7 @@ export default function AdminPage() {
                     <option value="single">Ett rätt svar</option>
                     <option value="truefalse">Sant / Falskt</option>
                     <option value="multi">Flera rätta</option>
+                    <option value="closest">Närmast vinner (siffra)</option>
                   </select>
                   <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14 }}>
                     <span style={label}>Tid (s)</span>
@@ -243,7 +246,29 @@ export default function AdminPage() {
 
                 <input style={{ ...input, marginBottom: 10, fontWeight: 600 }} value={q.text} onChange={(e) => setQ(i, { text: e.target.value })} placeholder="Skriv frågan här…" />
 
-                {q.type === 'truefalse' ? (
+                {q.type === 'closest' ? (
+                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+                    <label style={{ flex: '1 1 120px' }}>
+                      <div style={label}>Rätt svar</div>
+                      <input type="number" style={input} value={q.answer} onChange={(e) => setQ(i, { answer: e.target.value })} placeholder="t.ex. 1969" />
+                    </label>
+                    <label style={{ flex: '1 1 90px' }}>
+                      <div style={label}>Min</div>
+                      <input type="number" style={input} value={q.min} onChange={(e) => setQ(i, { min: e.target.value })} />
+                    </label>
+                    <label style={{ flex: '1 1 90px' }}>
+                      <div style={label}>Max</div>
+                      <input type="number" style={input} value={q.max} onChange={(e) => setQ(i, { max: e.target.value })} />
+                    </label>
+                    <label style={{ flex: '1 1 110px' }}>
+                      <div style={label}>Enhet (valfritt)</div>
+                      <input style={input} value={q.unit} onChange={(e) => setQ(i, { unit: e.target.value })} placeholder="år, km, kg…" />
+                    </label>
+                    <div style={{ flexBasis: '100%', fontSize: 12, color: '#9A988E' }}>
+                      Spelarna gissar med ett reglage mellan min och max. Närmast vinner; alla får poäng efter hur nära de kom.
+                    </div>
+                  </div>
+                ) : q.type === 'truefalse' ? (
                   <div style={{ display: 'flex', gap: 10 }}>
                     {['Sant', 'Falskt'].map((lbl, ci) => (
                       <label key={ci} style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', borderRadius: 10, color: '#fff', fontWeight: 700, cursor: 'pointer', background: ci === 0 ? '#00BFA5' : '#EF5350', opacity: q.correct === ci ? 1 : .55 }}>
