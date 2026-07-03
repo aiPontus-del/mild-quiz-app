@@ -1,11 +1,74 @@
 'use client';
-import { useState, useEffect } from 'react';
-import { Phone, Shape } from './ui';
+import { useState, useEffect, useRef } from 'react';
+import { Phone, Shape, Avatar } from './ui';
 import { SHAPES } from '@/lib/game';
+
+const AVATAR_EMOJIS = ['😎', '🤖', '🦊', '🐸', '🦄', '🐼', '👻', '🐙', '🦁', '🐵', '🐧', '🍕', '⚡', '🔥'];
+
+function downscalePhoto(file, cb) {
+  const img = new Image();
+  const url = URL.createObjectURL(file);
+  img.onload = () => {
+    const S = 96;
+    const c = document.createElement('canvas'); c.width = S; c.height = S;
+    const m = Math.min(img.width, img.height);
+    c.getContext('2d').drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, S, S);
+    URL.revokeObjectURL(url);
+    cb(c.toDataURL('image/jpeg', 0.75));
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); cb(null); };
+  img.src = url;
+}
+
+function AvatarPicker({ avatar, setAvatar }) {
+  const [open, setOpen] = useState(false);
+  const fileRef = useRef(null);
+  const onFile = (e) => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (f) downscalePhoto(f, (d) => { if (d) { setAvatar(d); setOpen(false); } });
+  };
+  return (
+    <div style={{ background: 'rgba(255,255,255,.06)', borderRadius: 16, overflow: 'hidden' }}>
+      <button onClick={() => setOpen((o) => !o)}
+        style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, border: 'none', background: 'transparent', color: '#fff', cursor: 'pointer', padding: '12px 16px', fontSize: 14, fontWeight: 600, fontFamily: 'inherit' }}>
+        {avatar
+          ? <Avatar avatar={avatar} size={28} />
+          : <span style={{ width: 28, height: 28, borderRadius: '50%', background: 'rgba(255,255,255,.12)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 15 }}>🙂</span>}
+        <span style={{ flex: 1, textAlign: 'left', opacity: .85 }}>{avatar ? 'Din avatar' : 'Välj avatar'} <span style={{ opacity: .5, fontWeight: 400 }}>(valfritt)</span></span>
+        <span style={{ opacity: .6, fontSize: 12, transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }}>▼</span>
+      </button>
+      {open && (
+        <div style={{ padding: '2px 14px 14px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 6 }}>
+            {AVATAR_EMOJIS.map((e) => (
+              <button key={e} onClick={() => { setAvatar(e); setOpen(false); }}
+                style={{ border: avatar === e ? '2px solid #00FFD1' : '2px solid transparent', background: 'rgba(255,255,255,.1)', borderRadius: 12, padding: '7px 0', fontSize: 20, cursor: 'pointer' }}>{e}</button>
+            ))}
+          </div>
+          <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+            <button onClick={() => fileRef.current && fileRef.current.click()}
+              style={{ flex: 1, border: 'none', cursor: 'pointer', background: 'rgba(255,255,255,.12)', color: '#fff', borderRadius: 12, padding: '10px 0', fontSize: 14, fontWeight: 600, fontFamily: 'inherit' }}>
+              📷 Ta en selfie
+            </button>
+            {avatar && (
+              <button onClick={() => setAvatar(null)}
+                style={{ border: 'none', cursor: 'pointer', background: 'rgba(239,83,80,.2)', color: '#ff8a87', borderRadius: 12, padding: '10px 14px', fontSize: 14, fontWeight: 600, fontFamily: 'inherit' }}>
+                ✕ Ta bort
+              </button>
+            )}
+          </div>
+          <input ref={fileRef} type="file" accept="image/*" capture="user" onChange={onFile} style={{ display: 'none' }} />
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function PlayerJoin({ onJoin, error, initialPin }) {
   const [pin, setPin] = useState(initialPin || '');
   const [name, setName] = useState('');
+  const [avatar, setAvatar] = useState(null);
   useEffect(() => { if (initialPin) setPin(initialPin); }, [initialPin]);
   return (
     <Phone bg="#101010">
@@ -20,8 +83,9 @@ export function PlayerJoin({ onJoin, error, initialPin }) {
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Smeknamn" maxLength={18}
             style={{ width: '100%', padding: '16px 18px', borderRadius: 16, border: 'none', fontSize: 18, fontWeight: 600, textAlign: 'center' }} />
         </div>
+        <AvatarPicker avatar={avatar} setAvatar={setAvatar} />
         {error && <div style={{ background: 'rgba(239,83,80,.15)', color: '#ff8a87', borderRadius: 12, padding: '10px 14px', fontSize: 14, textAlign: 'center' }}>{error}</div>}
-        <button onClick={() => onJoin(pin, name)}
+        <button onClick={() => onJoin(pin, name, avatar)}
           style={{ marginTop: 4, border: 'none', cursor: 'pointer', background: 'linear-gradient(180deg,#00C9AC,#00A58F)', color: '#04211c', borderRadius: 16, padding: 18, fontSize: 19, fontWeight: 800 }}>
           Gå med →
         </button>
@@ -30,11 +94,13 @@ export function PlayerJoin({ onJoin, error, initialPin }) {
   );
 }
 
-export function PlayerWaiting({ name, title, subtitle }) {
+export function PlayerWaiting({ name, avatar, title, subtitle }) {
   return (
     <Phone bg="#101010">
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 30, color: '#fff', textAlign: 'center' }}>
-        <div style={{ width: 90, height: 90, borderRadius: '50%', background: 'linear-gradient(158deg,#00C9AC,#00997F)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 38, fontWeight: 900, marginBottom: 22, animation: 'qzPop .5s ease both' }}>{name?.[0]?.toUpperCase() || '✓'}</div>
+        <div style={{ width: 90, height: 90, borderRadius: '50%', background: 'linear-gradient(158deg,#00C9AC,#00997F)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 38, fontWeight: 900, marginBottom: 22, animation: 'qzPop .5s ease both', overflow: 'hidden' }}>
+          {avatar && avatar.startsWith('data:') ? <img src={avatar} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : avatar || name?.[0]?.toUpperCase() || '✓'}
+        </div>
         <h1 style={{ fontSize: 28, fontWeight: 900, margin: '0 0 8px' }}>{title || `Du är med, ${name}!`}</h1>
         <p style={{ opacity: .75, fontSize: 15 }}>{subtitle || 'Titta på storbilden — spelet börjar snart.'}</p>
         <div className="mono" style={{ marginTop: 24, display: 'flex', gap: 6 }}>
@@ -98,8 +164,8 @@ export function PlayerAnswer({ qLabel, timeLeft, locked, paused, type, choiceCou
           {paused ? <Paused /> : locked ? <Locked /> : (
             <div style={{ flex: 1, display: 'grid', gridTemplateRows: '1fr 1fr', gap: 12 }}>
               {[0, 1].map((i) => (
-                <button key={i} onClick={() => onSubmit(i)}
-                  style={{ border: 'none', cursor: 'pointer', borderRadius: 22, background: i === 0 ? '#00BFA5' : '#EF5350', color: '#fff', fontSize: 30, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+                <button key={i} onClick={() => onSubmit(i)} className="qz-press"
+                  style={{ border: 'none', cursor: 'pointer', borderRadius: 22, background: i === 0 ? '#00BFA5' : '#EF5350', color: '#fff', fontSize: 30, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, animation: 'qzRise .3s ease both', animationDelay: `${i * 60}ms` }}>
                   <span style={{ fontSize: 34 }}>{i === 0 ? '✓' : '✕'}</span>{(choices && choices[i]) || (i === 0 ? 'Sant' : 'Falskt')}
                 </button>
               ))}
@@ -123,8 +189,8 @@ export function PlayerAnswer({ qLabel, timeLeft, locked, paused, type, choiceCou
               {Array.from({ length: n }).map((_, i) => {
                 const on = sel.includes(i);
                 return (
-                  <button key={i} onClick={() => (multi ? toggle(i) : onSubmit(i))}
-                    style={{ border: multi && on ? '4px solid #fff' : '4px solid transparent', cursor: 'pointer', borderRadius: 22, background: SHAPES[i].color, display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative', opacity: multi && !on ? 0.82 : 1 }}>
+                  <button key={i} onClick={() => (multi ? toggle(i) : onSubmit(i))} className="qz-press"
+                    style={{ border: multi && on ? '4px solid #fff' : '4px solid transparent', cursor: 'pointer', borderRadius: 22, background: SHAPES[i].color, display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative', opacity: multi && !on ? 0.82 : 1, animation: 'qzRise .3s ease both', animationDelay: `${i * 40}ms` }}>
                     <Shape index={i} size={56} />
                     {multi && on && <span style={{ position: 'absolute', top: 8, right: 10, fontSize: 18, color: '#fff' }}>✓</span>}
                   </button>
@@ -132,7 +198,7 @@ export function PlayerAnswer({ qLabel, timeLeft, locked, paused, type, choiceCou
               })}
             </div>
             {multi && (
-              <button onClick={() => sel.length && onSubmit(sel)} disabled={!sel.length}
+              <button onClick={() => sel.length && onSubmit(sel)} disabled={!sel.length} className="qz-press"
                 style={{ marginTop: 12, border: 'none', cursor: 'pointer', background: '#00BFA5', color: '#04211c', borderRadius: 16, padding: 16, fontSize: 17, fontWeight: 800, opacity: sel.length ? 1 : 0.4 }}>
                 Skicka svar ({sel.length})
               </button>
@@ -154,10 +220,10 @@ export function PlayerFeedback({ correct, points, bonus, streak, double, score, 
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '40px 30px', color: '#fff' }}>
         <div style={{ width: 100, height: 100, borderRadius: '50%', background: 'rgba(255,255,255,.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 52, fontWeight: 900, marginBottom: 20, animation: 'qzPop .5s ease both' }}>{correct ? '✓' : '✕'}</div>
         <h1 style={{ fontSize: 36, fontWeight: 900, letterSpacing: '-.03em', margin: '0 0 6px' }}>{correct ? 'Rätt!' : 'Tyvärr'}</h1>
-        <div className="mono" style={{ fontSize: 42, fontWeight: 700, marginBottom: 8 }}>{correct ? `+${points}` : '+0'}</div>
+        <div className="mono" style={{ fontSize: 42, fontWeight: 700, marginBottom: 8, animation: 'qzRise .4s ease .12s both' }}>{correct ? `+${points}` : '+0'}</div>
         {correct && (bonus > 0 || double) && (
           <div className="mono" style={{ fontSize: 12, opacity: .95, marginBottom: 18 }}>
-            {streak > 1 && <span>🔥 {streak} i rad · +{bonus} bonus</span>}{streak > 1 && double && ' · '}{double && <span>×2 dubbla poäng</span>}
+            {streak > 1 && <span style={{ display: 'inline-block', animation: 'qzWiggle .55s ease .5s both' }}>🔥 {streak} i rad · +{bonus} bonus</span>}{streak > 1 && double && ' · '}{double && <span>×2 dubbla poäng</span>}
           </div>
         )}
         <div style={{ background: 'rgba(0,0,0,.18)', borderRadius: 18, padding: '16px 26px', display: 'flex', gap: 30, marginTop: 6 }}>

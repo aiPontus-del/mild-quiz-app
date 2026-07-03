@@ -10,6 +10,7 @@ function PlayerInner() {
   const initialPin = search.get('pin') || '';
   const [phase, setPhase] = useState('join');
   const [name, setName] = useState('');
+  const [avatar, setAvatar] = useState(null);
   const [error, setError] = useState('');
   const [q, setQ] = useState({ qIndex: 0, total: 0, endsAt: 0, timeLimit: 20, type: 'single', choices: [], double: false });
   const [timeLeft, setTimeLeft] = useState(0);
@@ -31,7 +32,7 @@ function PlayerInner() {
       const sess = session.current;
       if (sess && sess.token) {
         s.emit('player:rejoin', { pin: sess.pin, token: sess.token }, (res) => {
-          if (res && res.ok) { setName(res.name); setError(''); setPhase('waiting'); }
+          if (res && res.ok) { setName(res.name); setAvatar(res.avatar || null); setError(''); setPhase('waiting'); }
           else { clearSession(); setPhase('join'); }
         });
       }
@@ -60,10 +61,10 @@ function PlayerInner() {
     return () => clearInterval(tick.current);
   }, [phase, q.endsAt, paused]);
 
-  function join(pin, nm) {
-    getSocket().emit('player:join', { pin, name: nm }, (res) => {
+  function join(pin, nm, av) {
+    getSocket().emit('player:join', { pin, name: nm, avatar: av || null }, (res) => {
       if (res && res.error) { setError(res.error); return; }
-      setError(''); setName(res.name); setLocked(false); setPhase('waiting'); Sound.tick();
+      setError(''); setName(res.name); setAvatar(res.avatar || null); setLocked(false); setPhase('waiting'); Sound.tick();
       saveSession({ pin: String(pin).trim(), token: res.token, name: res.name });
     });
   }
@@ -75,11 +76,11 @@ function PlayerInner() {
   }
 
   if (phase === 'join') return <Center><PlayerJoin onJoin={join} error={error} initialPin={initialPin} /></Center>;
-  if (phase === 'waiting') return <Center><PlayerWaiting name={name} /></Center>;
+  if (phase === 'waiting') return <Center><PlayerWaiting name={name} avatar={avatar} /></Center>;
   if (phase === 'preview') return <Center><PlayerPreview qIndex={q.qIndex} total={q.total} double={q.double} /></Center>;
   if (phase === 'question') return <Center><PlayerAnswer qLabel={`Fråga ${q.qIndex + 1} · ${name}`} timeLeft={timeLeft} locked={locked} paused={paused} type={q.type} choiceCount={q.choices.length} choices={q.choices} double={q.double} onSubmit={submit} /></Center>;
   if (phase === 'results') return <Center><PlayerFeedback correct={result.correct} points={result.points} bonus={result.bonus} streak={result.streak} double={result.double} score={result.score} rank={result.rank} /></Center>;
-  if (phase === 'over') return <Center><PlayerWaiting name={name} title="Spelet är slut" subtitle="Tack för att du spelade! Kolla storbilden för vinnaren." /></Center>;
+  if (phase === 'over') return <Center><PlayerWaiting name={name} avatar={avatar} title="Spelet är slut" subtitle="Tack för att du spelade! Kolla storbilden för vinnaren." /></Center>;
   return null;
 }
 

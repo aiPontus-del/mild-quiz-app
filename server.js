@@ -26,6 +26,14 @@ const newId = () => Math.random().toString(36).slice(2, 9);
 const newToken = () => newId() + newId();
 function makePin(rooms) { let pin; do { pin = String(Math.floor(100000 + Math.random() * 900000)); } while (rooms.has(pin)); return pin; }
 function colorFor(name) { return PALETTE[(name.charCodeAt(0) + name.length) % PALETTE.length]; }
+function cleanAvatar(a) {
+  if (typeof a !== 'string') return null;
+  a = a.trim();
+  if (!a) return null;
+  if (a.startsWith('data:image/jpeg;base64,') || a.startsWith('data:image/png;base64,')) return a.length <= 32000 ? a : null;
+  if (!a.startsWith('data:') && a.length <= 8) return a;
+  return null;
+}
 function basePoints(t, lim) { const f = Math.min(1, Math.max(0, t / lim)); return Math.round(1000 * (1 - f / 2)); }
 function isCorrect(answer, q) {
   if (q.type === 'multi') {
@@ -37,9 +45,16 @@ function isCorrect(answer, q) {
   return answer === q.correct;
 }
 function publicPlayers(room) {
-  return [...room.players.values()].map((p) => ({ id: p.id, name: p.name, initial: p.initial, color: p.color, score: p.score, streak: p.streak, connected: p.connected !== false }));
+  return [...room.players.values()].map((p) => ({ id: p.id, name: p.name, initial: p.initial, color: p.color, avatar: p.avatar || null, score: p.score, streak: p.streak, connected: p.connected !== false }));
 }
 function leaderboard(room) { return publicPlayers(room).sort((a, b) => b.score - a.score); }
+function answeredStats(room) {
+  let count = 0, total = 0;
+  for (const p of room.players.values()) {
+    if (p.connected !== false) { total++; if (room.answers && room.answers.has(p.id)) count++; }
+  }
+  return { count, total };
+}
 
 app.prepare().then(async () => {
   const rooms = new Map();
@@ -145,7 +160,7 @@ app.prepare().then(async () => {
     socket.emit('room:players', { players: publicPlayers(room) });
     const q = currentQ(room);
     if (room.phase === 'preview') socket.emit('game:preview', questionPublic(q, room.qIndex, room.quiz.questions.length));
-    else if (room.phase === 'question') { socket.emit('game:question', questionPublic(q, room.qIndex, room.quiz.questions.length, { endsAt: room.endsAt })); socket.emit('game:answered', { count: room.answers.size, total: room.players.size }); }
+    else if (room.phase === 'question') { socket.emit('game:question', questionPublic(q, room.qIndex, room.quiz.questions.length, { endsAt: room.endsAt })); socket.emit('game:answered', answeredStats(room)); }
     else if (room.phase === 'results') socket.emit('game:results', resultsSnapshot(room));
     else if (room.phase === 'winner') socket.emit('game:over', { podium: leaderboard(room).slice(0, 3) });
   }
@@ -174,7 +189,7 @@ app.prepare().then(async () => {
       const quiz = getQuiz(s.quizId);
       const players = new Map();
       (s.players || []).forEach((p) => players.set(p.id, Object.assign({}, p, { socketId: null, connected: false })));
-      const room = { pin: s.pin, quiz, hostSocketId: null, hostConnected: false, phase: s.phase, qIndex: s.qIndex || 0, players, answers: new Map(s.answers || []), startedAt: s.startedAt || 0, endsAt: s.endsAt || 0, activeQ: s.activeQ || null, timer: null, countdownT: null, previewT: null, hostGraceT: null };
+      const room = { pin: s.pin, hostToken: s.hostToken || null, quiz, hostSocketId: null, hostConnected: false, phase: s.phase, qIndex: s.qIndex || 0, players, answers: new Map(s.answers || []), startedAt: s.startedAt || 0, endsAt: s.endsAt || 0, activeQ: s.activeQ || null, timer: null, countdownT: null, previewT: null, hostGraceT: null };
       rooms.set(room.pin, room);
       scheduleHostGrace(room);
       const now = Date.now();
@@ -194,16 +209,19 @@ app.prepare().then(async () => {
     socket.on('host:create', async ({ quizId } = {}, cb) => {
       await QZ.refresh();
       const pin = makePin(rooms);
-      const room = { pin, quiz: getQuiz(quizId), hostSocketId: socket.id, hostConnected: true, phase: 'lobby', qIndex: 0, players: new Map(), answers: new Map(), startedAt: 0, endsAt: 0, timer: null, countdownT: null, previewT: null, hostGraceT: null };
+      const hostToken = newToken();
+      const room = { pin, hostToken, quiz: getQuiz(quizId), hostSocketId: socket.id, hostConnected: true, phase: 'lobby', qIndex: 0, players: new Map(), answers: new Map(), startedAt: 0, endsAt: 0, timer: null, countdownT: null, previewT: null, hostGraceT: null };
       rooms.set(pin, room);
       socket.join(pin); socket.data.pin = pin; socket.data.role = 'host';
       persist(room);
-      cb && cb({ ok: true, pin, quizzes: quizMeta(), quiz: { id: room.quiz.id, title: room.quiz.title } });
+      cb && cb({ ok: true, pin, token: hostToken, quizzes: quizMeta(), quiz: { id: room.quiz.id, title: room.quiz.title } });
     });
 
-    socket.on('host:resume', async ({ pin } = {}, cb) => {
+    socket.on('host:resume', async ({ pin, token } = {}, cb) => {
       const room = rooms.get(String(pin || '').trim());
       if (!room) return cb && cb({ ok: false });
+      // only the original host (with the token from host:create) may resume
+      if (!room.hostToken || token !== room.hostToken) return cb && cb({ ok: false });
       await QZ.refresh();
       room.hostSocketId = socket.id; room.hostConnected = true;
       if (room.hostGraceT) { clearTimeout(room.hostGraceT); room.hostGraceT = null; }
@@ -291,7 +309,7 @@ app.prepare().then(async () => {
       persist(room);
     });
 
-    socket.on('player:join', ({ pin, name }, cb) => {
+    socket.on('player:join', ({ pin, name, avatar }, cb) => {
       const room = rooms.get(String(pin || '').trim());
       if (!room) return cb && cb({ error: 'Fel PIN — kolla storbilden' });
       if (room.phase !== 'lobby') return cb && cb({ error: 'Spelet har redan börjat' });
@@ -299,10 +317,11 @@ app.prepare().then(async () => {
       if (!clean) return cb && cb({ error: 'Skriv ett smeknamn' });
       if ([...room.players.values()].some((p) => p.name.toLowerCase() === clean.toLowerCase())) return cb && cb({ error: 'Namnet är taget' });
       const id = newId(); const token = newToken();
-      room.players.set(id, { id, name: clean, initial: clean[0].toUpperCase(), color: colorFor(clean), score: 0, streak: 0, token, socketId: socket.id, connected: true });
+      const av = cleanAvatar(avatar);
+      room.players.set(id, { id, name: clean, initial: clean[0].toUpperCase(), color: colorFor(clean), avatar: av, score: 0, streak: 0, token, socketId: socket.id, connected: true });
       socket.join(room.pin); socket.data.pin = room.pin; socket.data.role = 'player'; socket.data.playerId = id;
       persist(room);
-      cb && cb({ ok: true, playerId: id, token, name: clean });
+      cb && cb({ ok: true, playerId: id, token, name: clean, avatar: av });
       io.to(room.pin).emit('room:players', { players: publicPlayers(room) });
     });
 
@@ -314,21 +333,31 @@ app.prepare().then(async () => {
       if (player.removeT) { clearTimeout(player.removeT); player.removeT = null; }
       player.socketId = socket.id; player.connected = true;
       socket.join(room.pin); socket.data.pin = room.pin; socket.data.role = 'player'; socket.data.playerId = player.id;
-      cb && cb({ ok: true, name: player.name });
+      cb && cb({ ok: true, name: player.name, avatar: player.avatar || null });
       io.to(room.pin).emit('room:players', { players: publicPlayers(room) });
+      if (room.phase === 'question' && room.hostSocketId) io.to(room.hostSocketId).emit('game:answered', answeredStats(room));
       emitCurrentToPlayer(socket, room, player);
     });
 
-    socket.on('player:answer', ({ answer }) => {
+    socket.on('player:answer', ({ answer } = {}) => {
       const room = rooms.get(socket.data.pin);
       const id = socket.data.playerId;
       if (!room || room.phase !== 'question' || room.paused || !id) return;
       if (room.answers.has(id)) return;
+      const q = currentQ(room);
+      const n = (q.choices && q.choices.length) || 2;
+      const okIdx = (x) => Number.isInteger(x) && x >= 0 && x < n;
+      if (q.type === 'multi') {
+        if (!Array.isArray(answer) || answer.length === 0 || answer.length > n) return;
+        answer = [...new Set(answer)];
+        if (!answer.every(okIdx)) return;
+      } else if (!okIdx(answer)) return;
       room.answers.set(id, { answer, timeMs: Date.now() - room.startedAt });
       socket.emit('you:locked');
-      if (room.hostSocketId) io.to(room.hostSocketId).emit('game:answered', { count: room.answers.size, total: room.players.size });
+      const stats = answeredStats(room);
+      if (room.hostSocketId) io.to(room.hostSocketId).emit('game:answered', stats);
       persist(room);
-      if (room.answers.size >= room.players.size && room.players.size > 0) endQuestion(room);
+      if (stats.total > 0 && stats.count >= stats.total) endQuestion(room);
     });
 
     socket.on('disconnect', () => {
@@ -344,6 +373,11 @@ app.prepare().then(async () => {
             }, PLAYER_GRACE_MS);
           }
           io.to(room.pin).emit('room:players', { players: publicPlayers(room) });
+          if (room.phase === 'question' && !room.paused) {
+            const stats = answeredStats(room);
+            if (room.hostSocketId) io.to(room.hostSocketId).emit('game:answered', stats);
+            if (stats.total > 0 && stats.count >= stats.total) endQuestion(room);
+          }
           persist(room);
         }
       } else if (socket.data.role === 'host') {

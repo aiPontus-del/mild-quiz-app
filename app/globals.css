@@ -18,3 +18,10 @@ input{font-family:inherit}
 @keyframes qzConfetti{0%{transform:translateY(-10%) rotate(0)}100%{transform:translateY(900%) rotate(700deg)}}
 @keyframes qzBar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @keyframes qzBlink{0%,100%{opacity:.25}50%{opacity:1}}
+@keyframes qzBump{0%{transform:scale(1)}40%{transform:scale(1.3);color:var(--accent-dim)}100%{transform:scale(1)}}
+@keyframes qzBreathe{0%,100%{transform:scale(1)}50%{transform:scale(1.02)}}
+@keyframes qzNudge{0%{transform:scale(1)}50%{transform:scale(1.025)}100%{transform:scale(1)}}
+@keyframes qzWiggle{0%,100%{transform:rotate(0)}25%{transform:rotate(-8deg)}55%{transform:rotate(7deg)}80%{transform:rotate(-3deg)}}
+.qz-press{transition:transform .12s ease}
+.qz-press:active{transform:scale(.95)}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}}

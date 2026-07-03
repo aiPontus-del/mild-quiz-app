@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { Card, Shape, Tag, Media, DoubleBadge } from './ui';
+import { Card, Shape, Tag, Media, DoubleBadge, Avatar } from './ui';
 import { SHAPES } from '@/lib/game';
 
 const accentBtn = {
@@ -25,16 +25,17 @@ function CopyLinkButton({ pin }) {
 }
 
 function OptionTile({ i, text, type }) {
+  const enter = { animation: 'qzRise .38s ease both', animationDelay: `${i * 70}ms` };
   if (type === 'truefalse') {
     const yes = i === 0;
     return (
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14, padding: '22px 24px', borderRadius: 20, background: yes ? '#00BFA5' : '#EF5350', color: '#fff', fontSize: 26, fontWeight: 800 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14, padding: '22px 24px', borderRadius: 20, background: yes ? '#00BFA5' : '#EF5350', color: '#fff', fontSize: 26, fontWeight: 800, ...enter }}>
         <span style={{ fontSize: 30 }}>{yes ? '✓' : '✕'}</span>{text}
       </div>
     );
   }
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 18, padding: '22px 24px', borderRadius: 20, background: SHAPES[i].color, color: SHAPES[i].dark ? '#3a2600' : '#fff', fontSize: 22, fontWeight: 700 }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 18, padding: '22px 24px', borderRadius: 20, background: SHAPES[i].color, color: SHAPES[i].dark ? '#3a2600' : '#fff', fontSize: 22, fontWeight: 700, ...enter }}>
       <Shape index={i} size={36} />{text}
     </div>
   );
@@ -84,7 +85,7 @@ export function HostLobby({ pin, joinUrl, players, quiz, quizzes, onPickQuiz, on
               {players.length === 0 && <span className="mono" style={{ fontSize: 13, color: '#9A988E' }}>Väntar på att spelare ansluter…</span>}
               {players.map((p) => (
                 <div key={p.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: '#fff', border: '1px solid rgba(0,0,0,.05)', borderRadius: 999, padding: '6px 14px 6px 6px', animation: 'qzPop .42s cubic-bezier(.2,1.3,.4,1) both' }}>
-                  <span style={{ width: 24, height: 24, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 11, fontWeight: 800, background: p.color }}>{p.initial}</span>
+                  <Avatar avatar={p.avatar} initial={p.initial} color={p.color} size={24} />
                   <span style={{ fontSize: 14, fontWeight: 600 }}>{p.name}</span>
                 </div>
               ))}
@@ -92,7 +93,7 @@ export function HostLobby({ pin, joinUrl, players, quiz, quizzes, onPickQuiz, on
           </div>
         </div>
 
-        <button onClick={onStart} disabled={players.length === 0} style={{ ...accentBtn, marginTop: 22, opacity: players.length === 0 ? .5 : 1 }}>
+        <button onClick={onStart} disabled={players.length === 0} style={{ ...accentBtn, marginTop: 22, opacity: players.length === 0 ? .5 : 1, animation: players.length > 0 ? 'qzBreathe 2.6s ease-in-out infinite' : 'none' }}>
           Starta spelet →
         </button>
       </div>
@@ -143,14 +144,14 @@ export function HostQuestion({ qIndex, total, question, timeLeft, timeLimit, ans
             {paused && <Tag color="#C62828">Pausad</Tag>}
           </div>
           <span className="mono" style={{ fontSize: 13, color: '#6E6C63' }}>
-            <strong style={{ color: '#161616', fontSize: 16 }}>{answeredCount}</strong> / {playerCount} har svarat
+            <strong key={answeredCount} style={{ display: 'inline-block', color: '#161616', fontSize: 16, animation: answeredCount > 0 ? 'qzBump .3s ease' : 'none' }}>{answeredCount}</strong> / {playerCount} har svarat
           </span>
           <div style={{ position: 'relative', width: 84, height: 84, flex: 'none' }}>
             <svg width="84" height="84" viewBox="0 0 118 118">
               <circle cx="59" cy="59" r="51" fill="none" stroke="#EEEBE4" strokeWidth="11" />
-              <circle cx="59" cy="59" r="51" fill="none" stroke="#00BFA5" strokeWidth="11" strokeLinecap="round" transform="rotate(-90 59 59)" strokeDasharray={circ} strokeDashoffset={offset} style={{ transition: 'stroke-dashoffset .9s linear' }} />
+              <circle cx="59" cy="59" r="51" fill="none" stroke={timeLeft <= 5 ? '#EF5350' : '#00BFA5'} strokeWidth="11" strokeLinecap="round" transform="rotate(-90 59 59)" strokeDasharray={circ} strokeDashoffset={offset} style={{ transition: 'stroke-dashoffset .9s linear, stroke .4s ease' }} />
             </svg>
-            <div className="mono" style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24, fontWeight: 700 }}>{timeLeft}</div>
+            <div key={timeLeft <= 5 ? timeLeft : 'calm'} className="mono" style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24, fontWeight: 700, color: timeLeft <= 5 ? '#C62828' : undefined, animation: timeLeft > 0 && timeLeft <= 5 ? 'qzBump .4s ease' : 'none' }}>{timeLeft}</div>
           </div>
         </div>
 
@@ -184,7 +185,7 @@ export function HostResults({ question, distribution, leaderboard, onNext, isLas
               const right = correctSet.has(i);
               const color = isTF ? (i === 0 ? '#00BFA5' : '#EF5350') : SHAPES[i].color;
               return (
-                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 14, opacity: right ? 1 : 0.55 }}>
+                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 14, opacity: right ? 1 : 0.55, animation: right ? 'qzNudge .45s ease .7s both' : undefined }}>
                   <span style={{ width: 34, height: 34, borderRadius: 9, background: color, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none', color: '#fff', fontWeight: 800 }}>
                     {isTF ? (i === 0 ? '✓' : '✕') : <Shape index={i} size={20} />}
                   </span>
@@ -207,7 +208,7 @@ export function HostResults({ question, distribution, leaderboard, onNext, isLas
             {leaderboard.map((p, i) => (
               <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: i < leaderboard.length - 1 ? '1px solid rgba(0,0,0,.06)' : 'none' }}>
                 <span className="mono" style={{ width: 18, color: '#9A988E' }}>{i + 1}</span>
-                <span style={{ width: 26, height: 26, borderRadius: '50%', background: p.color, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 800 }}>{p.initial}</span>
+                <Avatar avatar={p.avatar} initial={p.initial} color={p.color} size={26} />
                 <span style={{ flex: 1, fontWeight: 600, fontSize: 14 }}>{p.name}{p.streak > 1 && <span title="streak" style={{ marginLeft: 6 }}>🔥{p.streak}</span>}</span>
                 <span className="mono" style={{ fontWeight: 700 }}>{p.score}</span>
               </div>
@@ -230,14 +231,17 @@ export function HostWinner({ podium, onRestart, onNewGame }) {
           <span key={i} style={{ position: 'absolute', top: -20, left: `${(i * 7) % 100}%`, width: 8, height: 14, background: ['#EF5350', '#3FA4F5', '#FFAE38', '#00BFA5'][i % 4], animation: `qzConfetti ${2 + (i % 5) * .4}s linear ${i * .15}s infinite` }} />
         ))}
         <Tag>Spelet är slut</Tag>
-        <h1 style={{ fontSize: 44, fontWeight: 900, letterSpacing: '-.03em', margin: '8px 0 30px' }}>🏆 {podium[0] && podium[0].name} vinner!</h1>
+        <h1 style={{ fontSize: 44, fontWeight: 900, letterSpacing: '-.03em', margin: '8px 0 30px', animation: 'qzPop .5s ease .95s both' }}>🏆 {podium[0] && podium[0].name} vinner!</h1>
         <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: 18 }}>
           {order.map((rank) => {
             const p = podium[rank];
             if (!p) return null;
+            const riseDelay = (2 - rank) * 250;
             return (
-              <div key={p.id} style={{ width: 150 }}>
-                <div style={{ width: 54, height: 54, borderRadius: '50%', background: p.color, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, fontWeight: 800, margin: '0 auto 8px' }}>{p.initial}</div>
+              <div key={p.id} style={{ width: 150, animation: 'qzRise .5s ease both', animationDelay: `${riseDelay}ms` }}>
+                <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 8, animation: 'qzPop .45s ease both', animationDelay: `${riseDelay + 280}ms` }}>
+                  <Avatar avatar={p.avatar} initial={p.initial} color={p.color} size={54} />
+                </div>
                 <div style={{ fontWeight: 700 }}>{p.name}</div>
                 <div className="mono" style={{ color: '#6E6C63', marginBottom: 8 }}>{p.score} p</div>
                 <div style={{ height: heights[rank], borderRadius: '12px 12px 0 0', background: rank === 0 ? 'linear-gradient(180deg,#00C9AC,#00A58F)' : '#E0DED6', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', paddingTop: 10, fontWeight: 900, fontSize: 24, color: rank === 0 ? '#fff' : '#9A988E' }}>{rank + 1}</div>

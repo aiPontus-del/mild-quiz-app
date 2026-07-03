@@ -48,7 +48,7 @@ export default function HostPage() {
   const [paused, setPaused] = useState(false);
   const [isFs, setIsFs] = useState(false);
   const tick = useRef(null);
-  const pinRef = useRef(null);
+  const sessionRef = useRef(null); // { pin, token }
   const mutedRef = useRef(false);
   const pc = useRef(0); pc.current = players.length;
 
@@ -58,14 +58,18 @@ export default function HostPage() {
   }
   function applyMeta(res) {
     setPin(res.pin); setQuizzes(res.quizzes); setQuiz(res.quiz); makeQr(res.pin);
-    pinRef.current = res.pin;
-    try { localStorage.setItem('mq_host', res.pin); } catch (e) {}
+    if (res.token) sessionRef.current = { pin: res.pin, token: res.token };
+    else if (sessionRef.current) sessionRef.current = { ...sessionRef.current, pin: res.pin };
+    try { localStorage.setItem('mq_host', JSON.stringify(sessionRef.current)); } catch (e) {}
   }
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
       setJoinUrl(window.location.host);
-      try { pinRef.current = localStorage.getItem('mq_host'); } catch (e) {}
+      try {
+        const raw = localStorage.getItem('mq_host');
+        if (raw && raw.startsWith('{')) sessionRef.current = JSON.parse(raw);
+      } catch (e) {}
     }
     const startOnce = () => { if (!mutedRef.current) Sound.startMusic(); window.removeEventListener('pointerdown', startOnce); };
     window.addEventListener('pointerdown', startOnce);
@@ -74,8 +78,8 @@ export default function HostPage() {
 
     const s = getSocket();
     const onConnect = () => {
-      if (pinRef.current) {
-        s.emit('host:resume', { pin: pinRef.current }, (res) => {
+      if (sessionRef.current && sessionRef.current.token) {
+        s.emit('host:resume', { pin: sessionRef.current.pin, token: sessionRef.current.token }, (res) => {
           if (res && res.ok) applyMeta(res);
           else s.emit('host:create', {}, (r) => r && r.ok && applyMeta(r));
         });
@@ -84,6 +88,10 @@ export default function HostPage() {
       }
     };
     if (s.connected) onConnect(); else s.on('connect', onConnect);
+
+    // keep-alive: ping the server while the host screen is open so the free
+    // Render instance doesn't spin down mid-game (it sleeps after ~15 min idle)
+    const keepAlive = setInterval(() => { fetch('/api/ping').catch(() => {}); }, 5 * 60 * 1000);
 
     s.on('room:players', (d) => setPlayers(d.players));
     s.on('room:quiz', (qz) => setQuiz(qz));
@@ -97,7 +105,7 @@ export default function HostPage() {
     s.on('game:results', (r) => { setResults(r); setPaused(false); setPhase('results'); });
     s.on('game:over', (d) => { setPodium(d.podium); setPaused(false); setPhase('winner'); Sound.win(); });
 
-    return () => { window.removeEventListener('pointerdown', startOnce); document.removeEventListener('fullscreenchange', onFs); s.off('connect', onConnect); ['room:players', 'room:quiz', 'room:reset', 'game:countdown', 'game:preview', 'game:question', 'game:answered', 'game:paused', 'game:resumed', 'game:results', 'game:over'].forEach((e) => s.off(e)); };
+    return () => { clearInterval(keepAlive); window.removeEventListener('pointerdown', startOnce); document.removeEventListener('fullscreenchange', onFs); s.off('connect', onConnect); ['room:players', 'room:quiz', 'room:reset', 'game:countdown', 'game:preview', 'game:question', 'game:answered', 'game:paused', 'game:resumed', 'game:results', 'game:over'].forEach((e) => s.off(e)); };
   }, []);
 
   useEffect(() => {
@@ -135,7 +143,7 @@ export default function HostPage() {
       {phase === 'lobby' && <HostLobby pin={pin} joinUrl={joinUrl} qr={qr} players={players} quiz={quiz} quizzes={quizzes} onPickQuiz={pickQuiz} onStart={start} />}
       {phase === 'countdown' && <HostCountdown n={count} />}
       {phase === 'preview' && <HostPreview question={q} qIndex={q.qIndex} total={q.total} />}
-      {phase === 'question' && <HostQuestion qIndex={q.qIndex} total={q.total} question={q} timeLeft={timeLeft} timeLimit={q.timeLimit} answeredCount={answered.count} playerCount={players.length} paused={paused} />}
+      {phase === 'question' && <HostQuestion qIndex={q.qIndex} total={q.total} question={q} timeLeft={timeLeft} timeLimit={q.timeLimit} answeredCount={answered.count} playerCount={answered.total || players.length} paused={paused} />}
       {phase === 'results' && <HostResults question={resultsQuestion} distribution={results.distribution} leaderboard={results.leaderboard.slice(0, 5)} onNext={next} isLast={results.isLast} />}
       {phase === 'winner' && <HostWinner podium={podium} onRestart={restart} onNewGame={resetGame} />}
     </main>

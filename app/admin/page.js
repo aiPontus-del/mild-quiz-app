@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 
-const SHAPE_COLORS = ['#EF5350', '#3FA4F5', '#FFAE38', '#00BFA5'];
+const SHAPE_COLORS = ['#3FA4F5', '#FFAE38', '#EF5350', '#00BFA5'];
 const blankQuestion = () => ({ type: 'single', text: '', choices: ['', '', '', ''], correct: 0, timeLimit: 20, image: '', video: '', double: false });
 const blankQuiz = () => ({ id: '', title: '', description: '', questions: [blankQuestion()] });
 
@@ -16,15 +16,36 @@ export default function AdminPage() {
   const [editing, setEditing] = useState(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [pw, setPw] = useState('');
+  const [needAuth, setNeedAuth] = useState(false);
+  const [pwInput, setPwInput] = useState('');
+  const [pwError, setPwError] = useState('');
 
-  async function loadList() {
-    const r = await fetch('/api/quizzes'); const d = await r.json();
-    setList(d.quizzes || []);
+  const hdrs = (p) => (p ? { 'x-admin-password': p } : {});
+
+  async function loadList(p = pw) {
+    const r = await fetch('/api/quizzes', { headers: hdrs(p) });
+    if (r.status === 401) { setNeedAuth(true); setList([]); return false; }
+    const d = await r.json();
+    setNeedAuth(false); setList(d.quizzes || []);
+    return true;
   }
-  useEffect(() => { loadList(); }, []);
+  useEffect(() => {
+    let saved = '';
+    try { saved = sessionStorage.getItem('mq_admin_pw') || ''; } catch (e) {}
+    if (saved) setPw(saved);
+    loadList(saved);
+  }, []);
+
+  async function tryLogin() {
+    setPwError('');
+    const ok = await loadList(pwInput);
+    if (ok) { setPw(pwInput); try { sessionStorage.setItem('mq_admin_pw', pwInput); } catch (e) {} }
+    else setPwError('Fel lösenord — försök igen');
+  }
 
   async function editQuiz(id) {
-    const r = await fetch('/api/quizzes/' + id); const d = await r.json();
+    const r = await fetch('/api/quizzes/' + id, { headers: hdrs(pw) }); const d = await r.json();
     if (!d.quiz) return;
     const q = d.quiz;
     setEditing({
@@ -45,7 +66,7 @@ export default function AdminPage() {
 
   async function del(id, title) {
     if (!confirm(`Radera quizet "${title}"?`)) return;
-    await fetch('/api/quizzes/' + id, { method: 'DELETE' });
+    await fetch('/api/quizzes/' + id, { method: 'DELETE', headers: hdrs(pw) });
     loadList();
   }
 
@@ -62,7 +83,7 @@ export default function AdminPage() {
         return out;
       }),
     };
-    const r = await fetch('/api/quizzes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    const r = await fetch('/api/quizzes', { method: 'POST', headers: { 'Content-Type': 'application/json', ...hdrs(pw) }, body: JSON.stringify(payload) });
     const d = await r.json();
     setSaving(false);
     if (d.error) { setError(d.error); return; }
@@ -134,7 +155,19 @@ export default function AdminPage() {
       </header>
 
       <main style={{ maxWidth: 880, margin: '0 auto', padding: '28px 20px 60px' }}>
-        {!editing && (
+        {needAuth && (
+          <div style={{ maxWidth: 400, margin: '60px auto 0', background: '#fff', borderRadius: 16, padding: 26, border: '1px solid rgba(0,0,0,.06)', textAlign: 'center' }}>
+            <div style={{ fontSize: 34, marginBottom: 8 }}>🔒</div>
+            <h1 style={{ fontSize: 20, fontWeight: 900, margin: '0 0 6px' }}>Admin är låst</h1>
+            <p style={{ fontSize: 14, color: '#6E6C63', margin: '0 0 16px' }}>Ange lösenordet för att hantera quiz.</p>
+            <input type="password" autoFocus value={pwInput} onChange={(e) => setPwInput(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && tryLogin()}
+              style={{ ...input, textAlign: 'center', marginBottom: 10 }} placeholder="Lösenord" />
+            {pwError && <div style={{ background: '#FDE7E7', color: '#C62828', borderRadius: 10, padding: '8px 12px', marginBottom: 10, fontSize: 13 }}>{pwError}</div>}
+            <button style={{ ...teal, width: '100%' }} onClick={tryLogin}>Lås upp →</button>
+          </div>
+        )}
+        {!needAuth && !editing && (
           <>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 }}>
               <h1 style={{ fontSize: 26, fontWeight: 900, margin: 0 }}>Dina quiz ({list.length})</h1>
@@ -157,7 +190,7 @@ export default function AdminPage() {
           </>
         )}
 
-        {editing && (
+        {!needAuth && editing && (
           <>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
               <h1 style={{ fontSize: 24, fontWeight: 900, margin: 0 }}>{editing.id ? 'Redigera quiz' : 'Nytt quiz'}</h1>

@@ -6,10 +6,10 @@ export function Shape({ index, size = 40 }) {
   const s = SHAPES[index];
   return (
     <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
-      {s.name === 'triangle' && <polygon points="50,12 92,86 8,86" fill="#fff" />}
-      {s.name === 'diamond' && <polygon points="50,8 92,50 50,92 8,50" fill="#fff" />}
-      {s.name === 'circle' && <circle cx="50" cy="50" r="42" fill="#fff" />}
-      {s.name === 'square' && <rect x="13" y="13" width="74" height="74" rx="12" fill="#fff" />}
+      {s.name === 'bolt' && <polygon points="58,6 22,56 44,56 40,94 78,40 54,40" fill="#fff" />}
+      {s.name === 'star' && <polygon points="50,8 61,38 93,38 67,57 76,88 50,70 24,88 33,57 7,38 39,38" fill="#fff" />}
+      {s.name === 'heart' && <path d="M50 88 C20 62 8 44 8 30 C8 16 19 8 31 8 C39 8 46 12 50 19 C54 12 61 8 69 8 C81 8 92 16 92 30 C92 44 80 62 50 88 Z" fill="#fff" />}
+      {s.name === 'hexagon' && <polygon points="50,6 88,28 88,72 50,94 12,72 12,28" fill="#fff" />}
     </svg>
   );
 }
@@ -31,6 +31,13 @@ export function Phone({ children, bg = '#101010' }) {
       </div>
     </div>
   );
+}
+
+export function Avatar({ avatar, initial, color, size = 26 }) {
+  const base = { width: size, height: size, borderRadius: '50%', flex: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' };
+  if (avatar && avatar.startsWith('data:')) return <img src={avatar} alt="" style={{ ...base, objectFit: 'cover' }} />;
+  if (avatar) return <span style={{ ...base, fontSize: Math.round(size * 0.62), background: 'rgba(0,0,0,.07)' }}>{avatar}</span>;
+  return <span style={{ ...base, color: '#fff', fontSize: Math.round(size * 0.45), fontWeight: 800, background: color }}>{initial}</span>;
 }
 
 export function Tag({ children, color = '#00A58F' }) {
