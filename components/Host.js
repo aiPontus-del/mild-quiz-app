@@ -240,7 +240,7 @@ export function HostResults({ question, distribution, leaderboard, onNext, isLas
           </div>
           )}
 
-          <div style={{ background: '#F4F3EF', borderRadius: 20, padding: 20 }}>
+          <div style={{ background: '#F4F3EF', borderRadius: 20, padding: 20, maxHeight: 420, overflowY: 'auto' }}>
             <h3 style={{ margin: '0 0 12px', fontSize: 16 }}>Topplista</h3>
             {leaderboard.map((p, i) => (
               <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: i < leaderboard.length - 1 ? '1px solid rgba(0,0,0,.06)' : 'none' }}>
