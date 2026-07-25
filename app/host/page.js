@@ -144,7 +144,7 @@ export default function HostPage() {
       {phase === 'countdown' && <HostCountdown n={count} />}
       {phase === 'preview' && <HostPreview question={q} qIndex={q.qIndex} total={q.total} />}
       {phase === 'question' && <HostQuestion qIndex={q.qIndex} total={q.total} question={q} timeLeft={timeLeft} timeLimit={q.timeLimit} answeredCount={answered.count} playerCount={answered.total || players.length} paused={paused} />}
-      {phase === 'results' && <HostResults question={resultsQuestion} distribution={results.distribution || []} leaderboard={results.leaderboard.slice(0, 5)} onNext={next} isLast={results.isLast} answer={results.answer} unit={results.unit} guesses={results.guesses} />}
+      {phase === 'results' && <HostResults question={resultsQuestion} distribution={results.distribution || []} leaderboard={results.leaderboard} onNext={next} isLast={results.isLast} answer={results.answer} unit={results.unit} guesses={results.guesses} />}
       {phase === 'winner' && <HostWinner podium={podium} onRestart={restart} onNewGame={resetGame} />}
     </main>
   );

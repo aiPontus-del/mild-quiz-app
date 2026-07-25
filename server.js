@@ -62,6 +62,17 @@ app.prepare().then(async () => {
   const io = new Server(httpServer);
 
   const persist = (room) => { store.save(room); };
+  // Players never listen to room:players — broadcasting it to the whole room
+  // re-sends every avatar to every phone on every join (O(N^2) traffic).
+  const sendPlayers = (room, list) => {
+    if (room.hostSocketId) io.to(room.hostSocketId).emit('room:players', { players: list || publicPlayers(room) });
+  };
+  // Players never render the question image/video — only the host screen does.
+  const sendQuestion = (room, ev, full) => {
+    const slim = Object.assign({}, full); delete slim.image; delete slim.video;
+    if (room.hostSocketId) io.to(room.hostSocketId).emit(ev, full);
+    io.to(room.pin).except(room.hostSocketId || '__nohost__').emit(ev, slim);
+  };
   const drop = (pin) => { store.remove(pin); };
 
   function clearRoomTimer(room) {
@@ -119,7 +130,7 @@ app.prepare().then(async () => {
     clearRoomTimer(room);
     room.activeQ = shuffledQuestion(room.quiz.questions[room.qIndex]);
     room.phase = 'preview';
-    io.to(room.pin).emit('game:preview', questionPublic(room.activeQ, room.qIndex, room.quiz.questions.length));
+    sendQuestion(room, 'game:preview', questionPublic(room.activeQ, room.qIndex, room.quiz.questions.length));
     persist(room);
     room.previewT = setTimeout(() => startQuestion(room), PREVIEW_MS);
   }
@@ -128,7 +139,7 @@ app.prepare().then(async () => {
     const q = currentQ(room);
     room.phase = 'question'; room.answers = new Map(); room.startedAt = Date.now(); room.paused = false;
     room.endsAt = room.startedAt + q.timeLimit * 1000;
-    io.to(room.pin).emit('game:question', questionPublic(q, room.qIndex, room.quiz.questions.length, { endsAt: room.endsAt }));
+    sendQuestion(room, 'game:question', questionPublic(q, room.qIndex, room.quiz.questions.length, { endsAt: room.endsAt }));
     persist(room);
     room.timer = setTimeout(() => endQuestion(room), q.timeLimit * 1000);
   }
@@ -206,8 +217,9 @@ app.prepare().then(async () => {
   }
   function emitCurrentToPlayer(socket, room, player) {
     const q = currentQ(room);
-    if (room.phase === 'preview') socket.emit('game:preview', questionPublic(q, room.qIndex, room.quiz.questions.length));
-    else if (room.phase === 'question') { socket.emit('game:question', questionPublic(q, room.qIndex, room.quiz.questions.length, { endsAt: room.endsAt })); if (room.answers.has(player.id)) socket.emit('you:locked'); }
+    const slim = (o) => { const x = Object.assign({}, o); delete x.image; delete x.video; return x; };
+    if (room.phase === 'preview') socket.emit('game:preview', slim(questionPublic(q, room.qIndex, room.quiz.questions.length)));
+    else if (room.phase === 'question') { socket.emit('game:question', slim(questionPublic(q, room.qIndex, room.quiz.questions.length, { endsAt: room.endsAt }))); if (room.answers.has(player.id)) socket.emit('you:locked'); }
     else if (room.phase === 'results') { const lb = leaderboard(room); const rank = 1 + lb.filter((x) => x.score > player.score).length; socket.emit('you:result', Object.assign({ score: player.score, rank }, player.last || { correct: false, points: 0 })); }
     else if (room.phase === 'winner') socket.emit('game:over', { podium: leaderboard(room).slice(0, 3) });
   }
@@ -286,7 +298,11 @@ app.prepare().then(async () => {
       await QZ.refresh();
       const fresh = getQuiz(room.quiz && room.quiz.id);
       if (fresh) { room.quiz = fresh; io.to(room.pin).emit('room:quiz', { id: fresh.id, title: fresh.title }); }
-      for (const p of room.players.values()) { p.score = 0; p.streak = 0; }
+      // cancel pending lobby removals so nobody disappears once the game is running
+      for (const p of room.players.values()) {
+        if (p.removeT) { clearTimeout(p.removeT); p.removeT = null; }
+        p.score = 0; p.streak = 0;
+      }
       startCountdown(room, 0);
     });
     socket.on('host:reveal', () => { const room = rooms.get(socket.data.pin); if (room && room.phase === 'question') endQuestion(room); });
@@ -329,7 +345,7 @@ app.prepare().then(async () => {
       room.hostSocketId = socket.id; room.hostConnected = true;
       room.players = new Map(); room.answers = new Map(); room.qIndex = 0; room.phase = 'lobby';
       io.to(room.pin).emit('room:cleared');
-      io.to(room.pin).emit('room:players', { players: [] });
+      sendPlayers(room, []);
       socket.emit('room:reset'); // straight to the host that requested it
       persist(room);
     });
@@ -345,7 +361,7 @@ app.prepare().then(async () => {
       room.phase = 'lobby'; room.qIndex = 0; room.answers = new Map();
       for (const p of room.players.values()) { p.score = 0; p.streak = 0; }
       io.to(room.pin).emit('room:reset');
-      io.to(room.pin).emit('room:players', { players: publicPlayers(room) });
+      sendPlayers(room);
       persist(room);
     });
 
@@ -362,7 +378,7 @@ app.prepare().then(async () => {
       socket.join(room.pin); socket.data.pin = room.pin; socket.data.role = 'player'; socket.data.playerId = id;
       persist(room);
       cb && cb({ ok: true, playerId: id, token, name: clean, avatar: av });
-      io.to(room.pin).emit('room:players', { players: publicPlayers(room) });
+      sendPlayers(room);
     });
 
     socket.on('player:rejoin', ({ pin, token }, cb) => {
@@ -374,7 +390,7 @@ app.prepare().then(async () => {
       player.socketId = socket.id; player.connected = true;
       socket.join(room.pin); socket.data.pin = room.pin; socket.data.role = 'player'; socket.data.playerId = player.id;
       cb && cb({ ok: true, name: player.name, avatar: player.avatar || null });
-      io.to(room.pin).emit('room:players', { players: publicPlayers(room) });
+      sendPlayers(room);
       if (room.phase === 'question' && room.hostSocketId) io.to(room.hostSocketId).emit('game:answered', answeredStats(room));
       emitCurrentToPlayer(socket, room, player);
     });
@@ -408,14 +424,19 @@ app.prepare().then(async () => {
       if (!room) return;
       if (socket.data.role === 'player' && socket.data.playerId) {
         const player = room.players.get(socket.data.playerId);
-        if (player) {
+        // Only act if this socket is still the player's CURRENT one. On mobile the
+        // OS often closes the old socket AFTER the client already reconnected on a
+        // new one; without this guard that late event marks a live player offline,
+        // gets their answers thrown away and eventually deletes them mid-game.
+        if (player && player.socketId === socket.id) {
           player.connected = false; player.socketId = null;
           if (room.phase === 'lobby') {
             player.removeT = setTimeout(() => {
-              if (!player.connected) { room.players.delete(player.id); io.to(room.pin).emit('room:players', { players: publicPlayers(room) }); persist(room); }
+              // re-check the phase when the timer FIRES, not just when it was armed
+              if (!player.connected && room.phase === 'lobby') { room.players.delete(player.id); sendPlayers(room); persist(room); }
             }, PLAYER_GRACE_MS);
           }
-          io.to(room.pin).emit('room:players', { players: publicPlayers(room) });
+          sendPlayers(room);
           if (room.phase === 'question' && !room.paused) {
             const stats = answeredStats(room);
             if (room.hostSocketId) io.to(room.hostSocketId).emit('game:answered', stats);
