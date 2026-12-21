@@ -23,7 +23,7 @@ Se **QUIZZES.md** för hur du använder allt i dina egna quiz.
 ## Run it locally
 
 ```bash
-cd mild-quiz
+cd mild-quiz-app
 npm install
 npm run dev
 ```
@@ -61,9 +61,8 @@ välja frågetyp (ett rätt, sant/falskt, flera rätta), markera rätt svar, sä
 dubbla poäng och valfri bild/video. Ändringarna sparas som JSON-filer i `quizzes/` och
 dyker upp direkt i värdens quizlista.
 
-> Obs: admin-sidan har ingen inloggning. Lägg den bakom t.ex. en enkel lösenordsskydd
-> (Basic Auth på hosten) innan du delar appen publikt, om du inte vill att vem som helst
-> ska kunna ändra dina quiz.
+> Obs: sätt miljövariabeln `ADMIN_PASSWORD` innan du delar appen publikt. Utan den är
+> `/admin` och quiz-API:t öppna för alla.
 
 ## Adding quizzes
 
@@ -84,7 +83,7 @@ REDIS_URL=rediss://default:<token>@<host>.upstash.io:6379
 
 Render runs the Node app for you from your GitHub repo. You don't manage any server.
 
-1. Put this project on **GitHub** (push the `mild-quiz` folder as a repo).
+1. Put this project on **GitHub** (the project lives in the repo root).
 2. Go to https://render.com → **New → Web Service** → connect your repo.
 3. Settings:
    - **Build command:** `npm install && npm run build`
@@ -106,7 +105,7 @@ automatically — nothing to configure.
 ## Project layout
 
 ```
-mild-quiz/
+mild-quiz-app/
   server.js        Node server: Next.js + Socket.IO + in-memory game rooms
   app/
     page.js        player phone view (join → answer → feedback)
