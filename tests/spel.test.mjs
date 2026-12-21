@@ -1,0 +1,200 @@
+// Spelar riktiga omgångar mot en lokal server via Socket.IO.
+// Kör: npm test  (ca 40 sekunder, kräver inget nätverk och ingen Redis)
+//
+// Tester märkta `todo` beskriver kända buggar. De misslyckas i dag utan att
+// fälla körningen. Ta bort `todo` när buggen är åtgärdad.
+import { after, before, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { io } from 'socket.io-client';
+
+const PORT = process.env.TEST_PORT || 3987;
+const URL = `http://localhost:${PORT}`;
+const PASSWORD = 'bara-for-test';
+const ROOT = new globalThis.URL('..', import.meta.url).pathname;
+const blandat = JSON.parse(readFileSync(`${ROOT}quizzes/blandat.json`, 'utf8'));
+
+let server;
+const sockets = [];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function connect() {
+  const s = io(URL, { forceNew: true, transports: ['websocket'] });
+  s.log = [];
+  s.onAny((event, data) => s.log.push({ event, data }));
+  sockets.push(s);
+  return s;
+}
+const ask = (s, event, data) => s.timeout(10000).emitWithAck(event, data);
+
+// Väntar på en händelse som uppfyller villkoret, även om den redan har kommit.
+async function waitFor(s, event, match = () => true, ms = 12000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    const hit = s.log.find((e) => e.event === event && match(e.data));
+    if (hit) return hit.data;
+    await sleep(20);
+  }
+  throw new Error(`Fick aldrig ${event}`);
+}
+
+async function lobby(names, quizId = 'blandat') {
+  const host = connect();
+  const room = await ask(host, 'host:create', { quizId });
+  const players = [];
+  for (const name of names) {
+    const s = connect();
+    const res = await ask(s, 'player:join', { pin: room.pin, name });
+    assert.ok(res.ok, res.error);
+    players.push(Object.assign(s, { token: res.token, playerId: res.playerId }));
+  }
+  return { host, players, pin: room.pin, token: room.token };
+}
+
+// Rätt eller fel svar för den fråga som visas. Alternativen blandas per fråga,
+// så facit måste slås upp via alternativets text.
+function answerFor(shown, right) {
+  const q = blandat.questions.find((x) => x.text === shown.text);
+  if (q.type === 'closest') return right ? q.answer : q.min;
+  if (q.type === 'truefalse') return right ? q.correct : 1 - q.correct;
+  const correct = [q.correct].flat().map((i) => shown.choices.indexOf(q.choices[i]));
+  if (q.type === 'multi') return right ? correct : correct.slice(0, 1);
+  return right ? correct[0] : shown.choices.findIndex((_, i) => i !== correct[0]);
+}
+
+before(async () => {
+  server = spawn(process.execPath, ['server.js'], {
+    cwd: ROOT,
+    env: { ...process.env, NODE_ENV: 'development', PORT, REDIS_URL: '', MQ_REDIS_MOCK: '1', ADMIN_PASSWORD: PASSWORD },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  await new Promise((resolve, reject) => {
+    server.stdout.on('data', (d) => { if (String(d).includes('> Mild Quiz on')) resolve(); });
+    server.on('exit', (code) => reject(new Error(`Servern avslutades (${code})`)));
+  });
+});
+
+after(() => {
+  sockets.forEach((s) => s.disconnect());
+  server.removeAllListeners('exit');
+  server.kill();
+});
+
+describe('Mild Quiz', { concurrency: true }, () => {
+  test('hel omgång med alla frågetyper ger rätt poäng och topplista', async () => {
+    const { host, players } = await lobby(['Rätt', 'Fel', 'Tyst']);
+    const [good, bad] = players;
+    host.emit('host:start');
+
+    for (let i = 0; i < blandat.questions.length; i++) {
+      const shown = await waitFor(good, 'game:question', (q) => q.qIndex === i);
+      assert.equal(shown.correct, undefined, 'facit får inte skickas till spelarna');
+      assert.equal(shown.answer, undefined, 'facit får inte skickas till spelarna');
+      good.emit('player:answer', { answer: answerFor(shown, true) });
+      bad.emit('player:answer', { answer: answerFor(shown, false) });
+      await waitFor(host, 'game:answered', (a) => a.count === 2);
+      host.log = host.log.filter((e) => e.event !== 'game:answered');
+      host.emit('host:reveal');
+      const results = await waitFor(host, 'game:results', (r) => r.qIndex === i);
+      assert.equal(results.leaderboard.length, 3, 'alla spelare ska finnas i topplistan');
+      host.emit('host:next');
+    }
+
+    const { podium } = await waitFor(host, 'game:over');
+    assert.equal(podium[0].name, 'Rätt');
+    assert.equal(podium[0].streak, blandat.questions.length);
+    const mine = good.log.filter((e) => e.event === 'you:result').map((e) => e.data);
+    assert.ok(mine.every((r) => r.correct));
+    assert.equal(podium[0].score, mine.reduce((sum, r) => sum + r.points, 0));
+    assert.equal(podium.find((p) => p.name === 'Tyst').score, 0);
+  });
+
+  test('spelare som återansluter innan den gamla anslutningen stängts är kvar', async () => {
+    const { host, players: [player], pin } = await lobby(['Mobil', 'Annan']);
+    host.emit('host:start');
+    const shown = await waitFor(player, 'game:question');
+    const again = connect();
+    assert.ok((await ask(again, 'player:rejoin', { pin, token: player.token })).ok);
+    player.disconnect();
+    await sleep(300);
+    again.emit('player:answer', { answer: answerFor(shown, true) });
+    await waitFor(again, 'you:locked');
+    host.emit('host:reveal');
+    const { leaderboard } = await waitFor(host, 'game:results');
+    const me = leaderboard.find((p) => p.name === 'Mobil');
+    assert.equal(me.connected, true);
+    assert.ok(me.score > 0);
+  });
+
+  test('paus stoppar svar och återupptas med tiden kvar', async () => {
+    const { host, players: [player] } = await lobby(['Pausad']);
+    host.emit('host:start');
+    const shown = await waitFor(player, 'game:question');
+    host.emit('host:pause');
+    await waitFor(player, 'game:paused');
+    player.emit('player:answer', { answer: answerFor(shown, true) });
+    await sleep(300);
+    assert.ok(!player.log.some((e) => e.event === 'you:locked'));
+    host.emit('host:unpause');
+    const { endsAt } = await waitFor(player, 'game:resumed');
+    assert.ok(endsAt > shown.endsAt);
+  });
+
+  test('bara värden med rätt token får återuppta rummet', async () => {
+    const { pin, token } = await lobby([]);
+    assert.equal((await ask(connect(), 'host:resume', { pin, token: 'fel' })).ok, false);
+    assert.equal((await ask(connect(), 'host:resume', { pin, token })).ok, true);
+  });
+
+  test('quiz-API:t kräver lösenord', async () => {
+    assert.equal((await fetch(`${URL}/api/quizzes`)).status, 401);
+    const res = await fetch(`${URL}/api/quizzes`, { headers: { 'x-admin-password': PASSWORD } });
+    assert.equal(res.status, 200);
+    assert.ok((await res.json()).quizzes.length >= 33);
+  });
+
+  test('egna quiz valideras, sparas och raderas', async () => {
+    process.env.MQ_REDIS_MOCK = '1'; // utan detta skrivs quizet till quizzes/
+    const QZ = createRequire(import.meta.url)('../lib/quizzes-fs.js');
+    assert.ok((await QZ.save({ title: 'Tomt', questions: [] })).error);
+    const { id } = await QZ.save({ title: 'Åäö-test', questions: [{ type: 'truefalse', text: 'Ja?', correct: 0 }] });
+    assert.equal(id, 'aao-test');
+    assert.equal(QZ.get(id).title, 'Åäö-test');
+    await QZ.remove(id);
+    assert.equal(QZ.rawOne(id), null);
+  });
+
+  // ---- kända buggar ----
+
+  test('värd som återansluter innan den gamla anslutningen stängts behåller rummet', { todo: 'disconnect saknar samma kontroll som spelarna har' }, async () => {
+    const { host, players: [player], pin, token } = await lobby(['Gäst', 'Gäst 2']);
+    const again = connect();
+    assert.ok((await ask(again, 'host:resume', { pin, token })).ok);
+    host.disconnect();
+    await sleep(300);
+    again.emit('host:start');
+    const shown = await waitFor(player, 'game:question');
+    player.emit('player:answer', { answer: answerFor(shown, true) });
+    await waitFor(again, 'game:answered', (a) => a.count === 1, 2000);
+  });
+
+  test('paus fungerar även under nedräkning och förhandsvisning', { todo: 'host:pause ignoreras om fasen inte är question' }, async () => {
+    const { host, players: [player] } = await lobby(['Otålig']);
+    host.emit('host:start');
+    await waitFor(player, 'game:preview');
+    host.emit('host:pause');
+    await waitFor(player, 'game:paused', undefined, 1000);
+  });
+
+  test('spelare som inte gått med igen efter "Nytt spel" får inga frågor', { todo: 'gamla anslutningar ligger kvar i rummet efter host:reset' }, async () => {
+    const { host, players: [old], pin } = await lobby(['Gammal']);
+    host.emit('host:reset');
+    await waitFor(old, 'room:cleared');
+    assert.ok((await ask(connect(), 'player:join', { pin, name: 'Ny' })).ok);
+    host.emit('host:start');
+    await sleep(1000);
+    assert.ok(!old.log.some((e) => e.event === 'game:countdown'));
+  });
+});
