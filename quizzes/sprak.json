@@ -64,7 +64,7 @@
       "correct": 1
     },
     {
-      "text": "Från vilket språk kommer de flesta latinska lånorden i engelskan via 1066?",
+      "text": "Från vilket språk fick engelskan en stor mängd lånord efter erövringen 1066?",
       "choices": [
         "Spanska",
         "Franska (normandiska)",
@@ -104,7 +104,7 @@
       "correct": 1
     },
     {
-      "text": "Vad kallas ett ord som låter likadant men stavas olika, t.ex. 'kock' och 'kock'?",
+      "text": "Vad kallas ord som låter likadant men stavas olika, t.ex. 'hjul' och 'jul'?",
       "choices": [
         "Homofon",
         "Antonym",
@@ -124,7 +124,7 @@
       "correct": 1
     },
     {
-      "text": "Vilket språk har flest officiella talare i Indien som nationellt språk?",
+      "text": "Vilket språk har flest talare i Indien?",
       "choices": [
         "Engelska",
         "Hindi",

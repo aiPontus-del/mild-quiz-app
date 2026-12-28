@@ -14,7 +14,7 @@
       "correct": 2
     },
     {
-      "text": "Vilken stad besegrade Rom i de puniska krigen?",
+      "text": "Vilken stad besegrades av Rom i de puniska krigen?",
       "choices": [
         "Aten",
         "Karthago",
@@ -114,17 +114,17 @@
       "correct": 1
     },
     {
-      "text": "Vad kallades de offentliga romerska bad- och nöjesarenorna för gladiatorspel?",
+      "text": "Vad kallas den typ av romersk arena där gladiatorspelen hölls?",
       "choices": [
         "Forum",
-        "Colosseum/amfiteater",
+        "Amfiteater",
         "Akropolis",
         "Agora"
       ],
       "correct": 1
     },
     {
-      "text": "Vilket vetenskapligt under låg i Alexandria?",
+      "text": "Vad var antikens Alexandria berömt för, förutom sitt fyrtorn?",
       "choices": [
         "Hängande trädgårdarna",
         "Biblioteket",

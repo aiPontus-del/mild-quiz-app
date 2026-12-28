@@ -4,7 +4,7 @@
   "description": "Historia, geografi och kultur.",
   "questions": [
     {
-      "text": "Vilket år infördes allmän och lika rösträtt för män och kvinnor i Sverige (första valet)?",
+      "text": "Vilket år hölls det första svenska riksdagsvalet där både män och kvinnor fick rösta?",
       "choices": [
         "1909",
         "1921",
@@ -26,7 +26,7 @@
     {
       "text": "Vilket landskap är till ytan störst i Sverige?",
       "choices": [
-        "Norrbotten (Lappland)",
+        "Lappland",
         "Dalarna",
         "Jämtland",
         "Värmland"
@@ -64,9 +64,9 @@
       "correct": 1
     },
     {
-      "text": "Vilken är Sveriges näst längsta älv?",
+      "text": "Vilken är Sveriges längsta älv, räknat från källa till hav?",
       "choices": [
-        "Klarälven",
+        "Klarälven–Göta älv",
         "Dalälven",
         "Torne älv",
         "Ångermanälven"
@@ -114,7 +114,7 @@
       "correct": 1
     },
     {
-      "text": "Vilket är Sveriges till invånarantal minsta landskap?",
+      "text": "Vilket är Sveriges till ytan minsta landskap?",
       "choices": [
         "Gotland",
         "Öland",
@@ -124,7 +124,7 @@
       "correct": 1
     },
     {
-      "text": "Vilken svensk film­regissör gjorde 'Det sjunde inseglet'?",
+      "text": "Vilken svensk filmregissör gjorde 'Det sjunde inseglet'?",
       "choices": [
         "Bo Widerberg",
         "Ingmar Bergman",
