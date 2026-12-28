@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { getSocket } from '@/lib/socketClient';
 import { Sound } from '@/lib/sound';
+import { loadMap } from '@/components/WorldMap';
 import { HostLobby, HostCountdown, HostPreview, HostQuestion, HostResults, HostWinner } from '@/components/Host';
 
 const iconBtn = { border: '1px solid rgba(0,0,0,.12)', background: '#fff', borderRadius: 999, width: 42, height: 42, fontSize: 18, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' };
@@ -126,12 +127,12 @@ export default function HostPage() {
     s.on('room:quiz', (qz) => { setQuiz(qz); setNotice(''); });
     s.on('room:reset', () => { setPaused(false); setPhase('lobby'); });
     s.on('game:countdown', (d) => { setCount(d.n); setPaused(false); setPhase('countdown'); Sound.tick(); });
-    s.on('game:preview', (data) => { setQ(data); setPaused(false); setPhase('preview'); Sound.go(); });
+    s.on('game:preview', (data) => { if (data.type === 'map') loadMap().catch(() => {}); setQ(data); setPaused(false); setPhase('preview'); Sound.go(); });
     s.on('game:question', (data) => { setQ(data); setPaused(false); setAnswered({ count: 0, total: pc.current }); setPhase('question'); });
     s.on('game:answered', (a) => setAnswered(a));
     s.on('game:paused', () => setPaused(true));
     s.on('game:resumed', (d) => { if (d.endsAt) setQ((prev) => ({ ...prev, endsAt: d.endsAt })); setPaused(false); });
-    s.on('game:results', (r) => { setResults(r); setPaused(false); setPhase('results'); });
+    s.on('game:results', (r) => { if (r.question) setQ(r.question); setResults(r); setPaused(false); setPhase('results'); });
     s.on('game:over', (d) => { setPodium(d.podium); setPaused(false); setPhase('winner'); Sound.win(); });
 
     return () => { clearInterval(keepAlive); document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('pointerdown', startOnce); document.removeEventListener('fullscreenchange', onFs); s.off('connect', onConnect); ['host:moved', 'host:available', 'room:photos', 'host:quizMissing', 'room:players', 'room:quiz', 'room:reset', 'game:countdown', 'game:preview', 'game:question', 'game:answered', 'game:paused', 'game:resumed', 'game:results', 'game:over'].forEach((e) => s.off(e)); };
@@ -160,7 +161,7 @@ export default function HostPage() {
   const toggleMute = () => { const m = !muted; setMuted(m); mutedRef.current = m; Sound.setMuted(m); if (!m) Sound.startMusic(); };
   const toggleFs = () => { if (typeof document === 'undefined') return; if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); };
 
-  const resultsQuestion = { text: q.text, type: results.type, choices: (results.choices && results.choices.length) ? results.choices : (q.choices || []), correct: results.correct, double: results.double, min: q.min, max: q.max };
+  const resultsQuestion = { text: q.text, type: results.type, choices: (results.choices && results.choices.length) ? results.choices : (q.choices || []), correct: results.correct, double: results.double, min: q.min, max: q.max, image: q.image, facts: results.facts, area: results.area, place: results.place };
   const inGame = phase === 'question' || phase === 'preview' || phase === 'countdown';
 
   if (moved) {

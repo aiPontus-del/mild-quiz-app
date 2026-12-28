@@ -39,6 +39,26 @@ automatiskt vid start — du behöver inte registrera dem någonstans.
 { "type": "multi", "text": "Vilka är planeter?", "choices": ["Mars", "Månen", "Neptunus", "Pluto"], "correct": [0, 2], "timeLimit": 25 }
 ```
 
+**Närmast vinner** — `"type": "closest"`. Spelarna drar ett reglage mellan `min` och `max` (heltal). Alla får poäng efter hur nära de är.
+```json
+{ "type": "closest", "text": "Vilket år släpptes den första iPhonen?", "answer": 2007, "min": 1990, "max": 2025, "unit": "år", "timeLimit": 20 }
+```
+
+**Pin på karta** — `"type": "map"`. Spelarna sätter en pin, och alla får poäng efter hur nära de är. `area` är `"world"`, `"europe"` eller `"sweden"`. `lat` och `lon` är koordinater från till exempel Google Maps. `place` visas med svaret och är valfri.
+```json
+{ "type": "map", "text": "Var ligger Machu Picchu?", "area": "world", "lat": -13.163, "lon": -72.545, "place": "Machu Picchu, Peru", "timeLimit": 40 }
+```
+
+**Rätt ordning** — `"type": "order"`. Skriv de fyra sakerna i **rätt ordning** i `choices`. Spelarna får dem blandade. `facts` (valfri) visas med svaret. Bara helt rätt ordning ger poäng.
+```json
+{ "type": "order", "text": "Ordna uppfinningarna, den äldsta först", "choices": ["Telefonen", "Televisionen", "Mobiltelefonen", "Webben"], "facts": ["1876", "1926", "1973", "1989"], "timeLimit": 40 }
+```
+
+**Suddig bild** — `"type": "blur"`. Som en vanlig fråga, men `image` krävs. Bilden är suddig från början och blir skarp när en tiondel av tiden är kvar.
+```json
+{ "type": "blur", "text": "Vad är det på bilden?", "image": "https://…/bild.jpg", "choices": ["En glödlampa", "En jordgubbe", "En luftballong", "En fallskärm"], "correct": 2, "timeLimit": 25 }
+```
+
 ## Extra på vilken fråga som helst
 
 - **Bild:** `"image": "https://…/bild.jpg"` — visas på storbilden.
@@ -52,7 +72,7 @@ automatiskt vid start — du behöver inte registrera dem någonstans.
 
 ## Poäng
 
-Rätt svar ger upp till 1000 poäng (snabbare = mer). Ovanpå det:
+Rätt svar ger upp till 1000 poäng (snabbare = mer), och minst 500. På suddiga bilder är det minsta 200, så att det lönar sig att våga tidigt. Ovanpå det:
 - **Streak-bonus:** +100 poäng per fråga i en svit av rätta svar (max +500).
 - **Dubbla poäng:** hela summan (bas + bonus) ×2 på frågor med `"double": true`.
 

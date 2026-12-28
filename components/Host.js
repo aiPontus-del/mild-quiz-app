@@ -1,6 +1,7 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Card, Shape, Tag, Media, DoubleBadge, Avatar } from './ui';
+import WorldMap, { Pin } from './WorldMap';
 import { SHAPES } from '@/lib/game';
 
 const accentBtn = {
@@ -37,6 +38,88 @@ function OptionTile({ i, text, type }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 18, padding: '22px 24px', borderRadius: 20, background: SHAPES[i].color, color: SHAPES[i].dark ? '#3a2600' : '#fff', fontSize: 22, fontWeight: 700, ...enter }}>
       <Shape index={i} size={36} />{text}
+    </div>
+  );
+}
+
+// The image gets sharper as the time runs out and is clear when a tenth is left.
+// Works from endsAt, not the whole seconds on the clock, so it is never shown
+// sharp by mistake when the page is opened in the middle of a question.
+function BlurredImage({ src, endsAt, timeLimit, paused, max }) {
+  const leftNow = () => (endsAt ? Math.min(1, Math.max(0, (endsAt - Date.now()) / (timeLimit * 1000))) : 1);
+  const [left, setLeft] = useState(leftNow);
+  const [err, setErr] = useState(false);
+  useEffect(() => {
+    if (paused || !endsAt) return;
+    setLeft(leftNow());
+    const t = setInterval(() => setLeft(leftNow()), 250);
+    return () => clearInterval(t);
+  }, [endsAt, paused, timeLimit]);
+  if (err) return <Media image={src} max={max} />;
+  const blur = 70 * Math.pow(Math.max(0, (left - 0.1) / 0.9), 1.6);
+  return (
+    <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 18 }}>
+      <div style={{ overflow: 'hidden', borderRadius: 18, background: '#D9D6CC', maxWidth: '100%' }}>
+        <img src={src} alt="Suddig bild" onError={() => setErr(true)} style={{ display: 'block', height: max, maxWidth: '100%', objectFit: 'cover', filter: blur > 0.2 ? `blur(${blur.toFixed(1)}px)` : 'none', transition: 'filter .25s linear' }} />
+      </div>
+    </div>
+  );
+}
+
+// Everybody's pin and the right place. Names only on the closest, or it gets crowded:
+// three in a small group, otherwise just the winner.
+function MapResults({ area, answer, place, guesses }) {
+  const tag = { background: '#fff', color: '#161616', borderRadius: 8, padding: '2px 8px', fontSize: 13, fontWeight: 800, whiteSpace: 'nowrap', boxShadow: '0 1px 4px rgba(0,0,0,.3)' };
+  const stack = { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 };
+  const marks = guesses.map((g, i) => ({
+    key: g.id, lat: g.guess.lat, lon: g.guess.lon, z: 200 - i,
+    node: (
+      <div style={{ ...stack, animation: 'qzRise .4s ease both', animationDelay: `${Math.min(i, 12) * 60}ms` }}>
+        {i < (guesses.length > 8 ? 1 : 3) && <span style={tag}>{g.name}</span>}
+        <Pin color={g.color} size={i < 3 ? 38 : 28}><Avatar avatar={g.avatar} initial={g.initial} color={g.color} size={i < 3 ? 22 : 16} /></Pin>
+      </div>
+    ),
+  }));
+  marks.push({
+    key: 'facit', ...answer, z: 300,
+    node: (
+      <div style={{ position: 'relative', width: 26, height: 26, transform: 'translateY(50%)' }}>
+        <div style={{ width: 26, height: 26, borderRadius: '50%', background: '#00A58F', border: '4px solid #fff', boxShadow: '0 0 0 3px #161616', animation: 'qzPop .5s ease both' }} />
+        <span style={{ ...tag, position: 'absolute', top: 34, left: '50%', transform: 'translateX(-50%)', background: '#161616', color: '#fff', fontSize: 15 }}>{place || 'Rätt plats'}</span>
+      </div>
+    ),
+  });
+  return <WorldMap area={area} marks={marks} fit line={guesses[0] && [guesses[0].guess, answer]} height={400} label="Karta med allas pins och rätt plats" />;
+}
+
+function GuessList({ guesses, show }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {guesses.slice(0, 5).map((g, i) => (
+        <div key={g.id} style={{ display: 'flex', alignItems: 'center', gap: 10, background: i === 0 ? 'rgba(0,191,165,.12)' : '#F4F3EF', borderRadius: 12, padding: '8px 14px', animation: 'qzRise .35s ease both', animationDelay: `${i * 80}ms` }}>
+          {i === 0 && <span style={{ fontSize: 16 }}>🎯</span>}
+          <Avatar avatar={g.avatar} initial={g.initial} color={g.color} size={26} />
+          <span style={{ flex: 1, fontWeight: 600, fontSize: 14 }}>{g.name}</span>
+          {show(g)}
+        </div>
+      ))}
+      {guesses.length === 0 && <p className="mono" style={{ color: '#9A988E', fontSize: 13, textAlign: 'center' }}>Inga gissningar hann in…</p>}
+    </div>
+  );
+}
+
+function OrderResults({ question, distribution }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <span className="mono" style={{ fontSize: 11, letterSpacing: '.14em', textTransform: 'uppercase', color: '#6E6C63' }}>Rätt ordning</span>
+      {question.correct.map((c, i) => (
+        <div key={c} style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '14px 18px', borderRadius: 16, background: SHAPES[c].color, color: SHAPES[c].dark ? '#3a2600' : '#fff', fontWeight: 700, animation: 'qzRise .4s ease both', animationDelay: `${i * 250}ms` }}>
+          <span className="mono" style={{ fontSize: 22 }}>{i + 1}</span>
+          <span style={{ flex: 1, fontSize: 19 }}>{question.choices[c]}</span>
+          {question.facts && question.facts[i] && <span className="mono" style={{ fontSize: 19 }}>{question.facts[i]}</span>}
+          <span className="mono" style={{ fontSize: 13, background: 'rgba(0,0,0,.18)', borderRadius: 999, padding: '4px 10px' }}>{distribution[i]} rätt</span>
+        </div>
+      ))}
     </div>
   );
 }
@@ -125,7 +208,8 @@ export function HostPreview({ question, qIndex, total, paused, muted }) {
           {question.double && <DoubleBadge />}
           {paused && <Tag color="#C62828">Pausad</Tag>}
         </div>
-        <Media image={question.image} video={question.video} id={question.key} paused={paused} muted={muted} max={300} />
+        {question.type === 'blur' && <BlurredImage src={question.image} max={300} />}
+        <Media image={question.type === 'blur' ? null : question.image} video={question.video} id={question.key} paused={paused} muted={muted} max={300} />
         <h1 style={{ fontSize: 'clamp(28px,3.6vw,46px)', fontWeight: 800, letterSpacing: '-.025em', lineHeight: 1.12, margin: '6px auto', maxWidth: '20ch' }}>{question.text}</h1>
         <p className="mono" style={{ color: '#9A988E', marginTop: 18, letterSpacing: '.1em', textTransform: 'uppercase', fontSize: 12 }}>Gör dig redo att svara…</p>
       </div>
@@ -159,11 +243,16 @@ export function HostQuestion({ qIndex, total, question, timeLeft, timeLimit, ans
           </div>
         </div>
 
-        <Media image={question.image} video={question.video} id={question.key} paused={paused} muted={muted} max={190} />
+        {question.type === 'blur' && <BlurredImage src={question.image} endsAt={question.endsAt} timeLimit={timeLimit} paused={paused} max={340} />}
+        <Media image={question.type === 'blur' ? null : question.image} video={question.video} id={question.key} paused={paused} muted={muted} max={190} />
         <h1 style={{ fontSize: 'clamp(22px,2.8vw,38px)', fontWeight: 800, letterSpacing: '-.025em', lineHeight: 1.1, textAlign: 'center', margin: '4px auto 14px', maxWidth: '22ch' }}>{question.text}</h1>
         {question.type === 'multi' && <p className="mono" style={{ textAlign: 'center', color: '#9A988E', fontSize: 12, marginBottom: 14, textTransform: 'uppercase', letterSpacing: '.1em' }}>Välj alla rätta svar</p>}
+        {question.type === 'order' && <p className="mono" style={{ textAlign: 'center', color: '#6E6C63', fontSize: 14, marginBottom: 14 }}>Lägg dem i rätt ordning på mobilen</p>}
+        {question.type === 'map' && <p className="mono" style={{ textAlign: 'center', color: '#6E6C63', fontSize: 14, marginBottom: 14 }}>Sätt din pin på mobilen, närmast vinner</p>}
 
-        {question.type === 'closest' ? (
+        {question.type === 'map' ? (
+          <WorldMap area={question.area} height={question.image || question.video ? 280 : 420} label="Karta" />
+        ) : question.type === 'closest' ? (
           <div style={{ maxWidth: 620, margin: '14px auto 6px', animation: 'qzRise .38s ease both' }}>
             <p className="mono" style={{ textAlign: 'center', color: '#9A988E', fontSize: 12, textTransform: 'uppercase', letterSpacing: '.1em', marginBottom: 18 }}>
               Gissa på skalan — närmast vinner
@@ -198,7 +287,25 @@ export function HostResults({ question, distribution, leaderboard, onNext, isLas
         </div>
         <h2 style={{ fontSize: 26, fontWeight: 800, margin: '8px 0 20px' }}>{question.text}</h2>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 320px', gap: 26 }}>
-          {isClosest ? (
+          {question.type === 'map' ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
+              <MapResults area={question.area} answer={answer} place={question.place} guesses={guesses || []} />
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
+                {(guesses || []).slice(0, 3).map((g, i) => (
+                  <div key={g.id} style={{ display: 'flex', alignItems: 'center', gap: 10, background: i === 0 ? 'rgba(0,191,165,.12)' : '#F4F3EF', borderRadius: 12, padding: '8px 12px' }}>
+                    <Avatar avatar={g.avatar} initial={g.initial} color={g.color} size={28} />
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 700, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{i === 0 && '🎯 '}{g.name}</div>
+                      <div className="mono" style={{ fontSize: 13, color: '#6E6C63' }}>{g.dist === 0 ? 'Mitt i prick!' : `${g.dist.toLocaleString('sv-SE')} km`}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {(!guesses || guesses.length === 0) && <p className="mono" style={{ color: '#6E6C63', fontSize: 14, textAlign: 'center', margin: 0 }}>Ingen hann sätta sin pin…</p>}
+            </div>
+          ) : question.type === 'order' ? (
+            <OrderResults question={question} distribution={distribution} />
+          ) : isClosest ? (
             <div>
               <div style={{ textAlign: 'center', marginBottom: 18 }}>
                 <div className="mono" style={{ fontSize: 11, letterSpacing: '.14em', textTransform: 'uppercase', color: '#9A988E' }}>Rätt svar</div>
@@ -206,21 +313,16 @@ export function HostResults({ question, distribution, leaderboard, onNext, isLas
                   {answer}{unit ? <span style={{ fontSize: 24, color: '#9A988E' }}> {unit}</span> : null}
                 </div>
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {(guesses || []).slice(0, 5).map((g, i) => (
-                  <div key={g.id} style={{ display: 'flex', alignItems: 'center', gap: 10, background: i === 0 ? 'rgba(0,191,165,.12)' : '#F4F3EF', borderRadius: 12, padding: '8px 14px', animation: 'qzRise .35s ease both', animationDelay: `${i * 80}ms` }}>
-                    {i === 0 && <span style={{ fontSize: 16 }}>🎯</span>}
-                    <Avatar avatar={g.avatar} initial={g.initial} color={g.color} size={26} />
-                    <span style={{ flex: 1, fontWeight: 600, fontSize: 14 }}>{g.name}</span>
-                    <span className="mono" style={{ fontSize: 14 }}>{g.guess}{unit ? ` ${unit}` : ''}</span>
-                    <span className="mono" style={{ fontSize: 12, color: '#9A988E', width: 70, textAlign: 'right' }}>{g.dist === 0 ? 'prick!' : `${g.dist} ifrån`}</span>
-                  </div>
-                ))}
-                {(!guesses || guesses.length === 0) && <p className="mono" style={{ color: '#9A988E', fontSize: 13, textAlign: 'center' }}>Inga gissningar hann in…</p>}
-              </div>
+              <GuessList guesses={guesses || []} show={(g) => (
+                <>
+                  <span className="mono" style={{ fontSize: 14 }}>{g.guess}{unit ? ` ${unit}` : ''}</span>
+                  <span className="mono" style={{ fontSize: 12, color: '#9A988E', width: 70, textAlign: 'right' }}>{g.dist === 0 ? 'prick!' : `${g.dist} ifrån`}</span>
+                </>
+              )} />
             </div>
           ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {question.type === 'blur' && <Media image={question.image} max={260} />}
             {question.choices.map((c, i) => {
               const right = correctSet.has(i);
               const color = isTF ? (i === 0 ? '#00BFA5' : '#EF5350') : SHAPES[i].color;

@@ -18,6 +18,7 @@ const HOST_GRACE_MS = 600000;   // keep a room alive this long if the host drops
 const PLAYER_GRACE_MS = 60000;  // keep a lobby player this long if they drop
 
 const QZ = require('./lib/quizzes-fs');
+const MAP = require('./lib/map');
 const getQuiz = (id) => QZ.get(id);
 const quizMeta = () => QZ.meta();
 
@@ -34,8 +35,17 @@ function cleanAvatar(a) {
   if (!a.startsWith('data:') && a.length <= 8) return a;
   return null;
 }
-function basePoints(t, lim) { const f = Math.min(1, Math.max(0, t / lim)); return Math.round(1000 * (1 - f / 2)); }
+// A blurred image gets easier to see all the time, so waiting has to cost more.
+function basePoints(t, lim, type) { const f = Math.min(1, Math.max(0, t / lim)); return Math.round(1000 * (1 - f * (type === 'blur' ? 0.8 : 0.5))); }
+// Types without right or wrong: everybody gets points by how close they are.
+const isNearest = (q) => q.type === 'closest' || q.type === 'map';
+const missBy = (answer, q) => (q.type === 'map' ? MAP.kmBetween(answer, q.answer) : Math.abs(answer - q.answer));
+function nearPoints(d, q) {
+  const zero = q.type === 'map' ? MAP.areaOf(q.area).zero : Math.max(1, q.max - q.min);
+  return Math.round(1000 * Math.pow(1 - Math.min(1, d / zero), 2));
+}
 function isCorrect(answer, q) {
+  if (q.type === 'order') return q.correct.every((c, i) => answer[i] === c);
   if (q.type === 'multi') {
     const want = Array.isArray(q.correct) ? q.correct : [q.correct];
     const got = Array.isArray(answer) ? answer : [answer];
@@ -96,37 +106,43 @@ app.prepare().then(async () => {
     if (room.previewT) { clearTimeout(room.previewT); room.previewT = null; }
   }
   function questionPublic(q, qIndex, total, extra) {
-    return Object.assign({ key: q.key, qIndex, total, text: q.text, type: q.type, choices: q.choices, image: q.image, video: q.video, double: q.double, timeLimit: q.timeLimit, min: q.min, max: q.max, unit: q.unit }, extra || {});
+    return Object.assign({ key: q.key, qIndex, total, text: q.text, type: q.type, choices: q.choices, image: q.image, video: q.video, double: q.double, timeLimit: q.timeLimit, min: q.min, max: q.max, unit: q.unit, area: q.area }, extra || {});
   }
   function shuffleArr(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
   function shuffledQuestion(q) {
     if (q.type === 'closest') return { type: q.type, text: q.text, image: q.image, video: q.video, double: q.double, timeLimit: q.timeLimit, answer: q.answer, min: q.min, max: q.max, unit: q.unit || null };
+    if (q.type === 'map') return { type: q.type, text: q.text, image: q.image, video: q.video, double: q.double, timeLimit: q.timeLimit, area: q.area, answer: { lat: q.lat, lon: q.lon }, place: q.place };
     if (q.type === 'truefalse') return { type: q.type, text: q.text, image: q.image, video: q.video, double: q.double, timeLimit: q.timeLimit, choices: q.choices, correct: q.correct };
-    const order = shuffleArr([...Array(q.choices.length).keys()]);
+    let order;
+    // things to put in order must not be in order from the start
+    do order = shuffleArr([...Array(q.choices.length).keys()]); while (q.type === 'order' && order.every((orig, idx) => orig === idx));
     const choices = order.map((i) => q.choices[i]);
     let correct;
     if (q.type === 'multi') { const set = new Set(Array.isArray(q.correct) ? q.correct : [q.correct]); correct = order.map((orig, idx) => (set.has(orig) ? idx : -1)).filter((x) => x >= 0); }
+    else if (q.type === 'order') correct = q.choices.map((_, i) => order.indexOf(i)); // first to last
     else { correct = order.indexOf(q.correct); }
-    return { type: q.type, text: q.text, image: q.image, video: q.video, double: q.double, timeLimit: q.timeLimit, choices, correct };
+    return { type: q.type, text: q.text, image: q.image, video: q.video, double: q.double, timeLimit: q.timeLimit, choices, correct, facts: q.facts };
   }
   function currentQ(room) { return room.activeQ || room.quiz.questions[room.qIndex]; }
   function resultsSnapshot(room) {
     const q = currentQ(room);
-    if (q.type === 'closest') {
+    if (isNearest(q)) {
       const guesses = [];
       for (const p of room.players.values()) {
         const a = room.answers.get(p.id);
-        if (a != null) guesses.push({ id: p.id, name: p.name, initial: p.initial, color: p.color, avatar: smallAvatar(p), guess: a.answer, dist: Math.abs(a.answer - q.answer), points: p.last ? p.last.points : 0 });
+        if (a != null) guesses.push({ id: p.id, name: p.name, initial: p.initial, color: p.color, avatar: smallAvatar(p), guess: a.answer, dist: missBy(a.answer, q), points: p.last ? p.last.points : 0 });
       }
       guesses.sort((x, y) => x.dist - y.dist);
-      return { qIndex: room.qIndex, type: 'closest', answer: q.answer, unit: q.unit || null, guesses, leaderboard: leaderboard(room), isLast: room.qIndex + 1 >= room.quiz.questions.length, double: q.double };
+      return { qIndex: room.qIndex, type: q.type, answer: q.answer, unit: q.unit || null, area: q.area, place: q.place, guesses, leaderboard: leaderboard(room), isLast: room.qIndex + 1 >= room.quiz.questions.length, double: q.double };
     }
     const dist = q.choices.map(() => 0);
     for (const [id, a] of room.answers.entries()) {
       const sel = Array.isArray(a.answer) ? a.answer : [a.answer];
-      sel.forEach((i) => { if (dist[i] != null) dist[i] += 1; });
+      // order: how many put each thing in its right place
+      if (q.type === 'order') sel.forEach((i, at) => { if (i === q.correct[at]) dist[at] += 1; });
+      else sel.forEach((i) => { if (dist[i] != null) dist[i] += 1; });
     }
-    return { qIndex: room.qIndex, correct: q.correct, type: q.type, choices: q.choices, distribution: dist, leaderboard: leaderboard(room), isLast: room.qIndex + 1 >= room.quiz.questions.length, double: q.double };
+    return { qIndex: room.qIndex, correct: q.correct, type: q.type, choices: q.choices, facts: q.facts, distribution: dist, leaderboard: leaderboard(room), isLast: room.qIndex + 1 >= room.quiz.questions.length, double: q.double };
   }
 
   function startCountdown(room, nextIdx) {
@@ -170,25 +186,24 @@ app.prepare().then(async () => {
     room.phase = 'results';
     const q = currentQ(room);
     const limitMs = q.timeLimit * 1000;
-    if (q.type === 'closest') {
-      const range = Math.max(1, q.max - q.min);
+    if (isNearest(q)) {
       let best = Infinity;
-      for (const a of room.answers.values()) { const d = Math.abs(a.answer - q.answer); if (d < best) best = d; }
+      for (const a of room.answers.values()) { const d = missBy(a.answer, q); if (d < best) best = d; }
       for (const p of room.players.values()) {
         const a = room.answers.get(p.id);
         if (a != null) {
-          const d = Math.abs(a.answer - q.answer);
+          const d = missBy(a.answer, q);
           const isClosest = d === best;
-          const base = Math.round(1000 * Math.pow(1 - Math.min(1, d / range), 2));
+          const base = nearPoints(d, q);
           let bonus = 0;
           if (isClosest) { bonus = Math.min(p.streak, 5) * 100; }
           let pts = base + bonus; if (q.double) pts *= 2;
           p.score += pts;
           p.streak = isClosest ? p.streak + 1 : 0;
-          p.last = { correct: isClosest, points: pts, base, bonus, streak: p.streak, double: q.double, guess: a.answer, answer: q.answer, dist: d, unit: q.unit || null };
+          p.last = { correct: isClosest, points: pts, base, bonus, streak: p.streak, double: q.double, guess: a.answer, answer: q.answer, dist: d, unit: q.unit || null, type: q.type, place: q.place };
         } else {
           p.streak = 0;
-          p.last = { correct: false, points: 0, base: 0, bonus: 0, streak: 0, double: q.double, guess: null, answer: q.answer, dist: null, unit: q.unit || null };
+          p.last = { correct: false, points: 0, base: 0, bonus: 0, streak: 0, double: q.double, guess: null, answer: q.answer, dist: null, unit: q.unit || null, type: q.type, place: q.place };
         }
       }
       const snap = resultsSnapshot(room);
@@ -203,7 +218,7 @@ app.prepare().then(async () => {
     for (const p of room.players.values()) {
       const a = room.answers.get(p.id);
       if (a && isCorrect(a.answer, q)) {
-        const base = basePoints(a.timeMs, limitMs);
+        const base = basePoints(a.timeMs, limitMs, q.type);
         const bonus = Math.min(p.streak, 5) * 100;
         let pts = base + bonus; if (q.double) pts *= 2;
         p.score += pts; p.streak += 1;
@@ -240,7 +255,7 @@ app.prepare().then(async () => {
     if (room.phase === 'countdown') socket.emit('game:countdown', { n: room.countN });
     else if (room.phase === 'preview') socket.emit('game:preview', questionPublic(q, room.qIndex, room.quiz.questions.length));
     else if (room.phase === 'question') { socket.emit('game:question', questionPublic(q, room.qIndex, room.quiz.questions.length, { endsAt: endsAtNow(room) })); socket.emit('game:answered', answeredStats(room)); }
-    else if (room.phase === 'results') socket.emit('game:results', resultsSnapshot(room));
+    else if (room.phase === 'results') socket.emit('game:results', Object.assign(resultsSnapshot(room), { question: questionPublic(q, room.qIndex, room.quiz.questions.length) })); // a reloaded page has forgotten the question
     else if (room.phase === 'winner') socket.emit('game:over', { podium: leaderboard(room).slice(0, 3) });
     emitPaused(socket, room);
   }
@@ -495,6 +510,11 @@ app.prepare().then(async () => {
       if (q.type === 'closest') {
         if (typeof answer !== 'number' || !isFinite(answer)) return reply(false);
         answer = Math.max(q.min, Math.min(q.max, Math.round(answer)));
+      } else if (q.type === 'map') {
+        if (!answer || !Number.isFinite(answer.lat) || !Number.isFinite(answer.lon)) return reply(false);
+        answer = MAP.clampTo(q.area, answer);
+      } else if (q.type === 'order') {
+        if (!Array.isArray(answer) || answer.length !== n || new Set(answer).size !== n || !answer.every(okIdx)) return reply(false);
       } else if (q.type === 'multi') {
         if (!Array.isArray(answer) || answer.length === 0 || answer.length > n) return reply(false);
         answer = [...new Set(answer)];
