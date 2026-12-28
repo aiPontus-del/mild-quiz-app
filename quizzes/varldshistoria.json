@@ -75,6 +75,7 @@
     },
     {
       "text": "Vilken civilisation byggde staden Machu Picchu?",
+      "image": "/assets/quiz/machupicchu.jpg",
       "choices": [
         "Aztekerna",
         "Mayafolket",
@@ -125,6 +126,7 @@
     },
     {
       "text": "Vilken farao är känd för sin nästan intakta grav, funnen 1922?",
+      "image": "/assets/quiz/tutankhamon.jpg",
       "choices": [
         "Ramses II",
         "Tutankhamon",

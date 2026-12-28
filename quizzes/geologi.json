@@ -55,6 +55,7 @@
     },
     {
       "text": "Vilken bergart bildas av avkyld lava?",
+      "image": "/assets/quiz/basalt.jpg",
       "choices": [
         "Kalksten",
         "Granit",
@@ -75,6 +76,7 @@
     },
     {
       "text": "Vilken är jordens lägsta punkt på land (vattenyta)?",
+      "image": "/assets/quiz/dodahavet.jpg",
       "choices": [
         "Döda havet",
         "Kaspiska havet",
@@ -115,6 +117,7 @@
     },
     {
       "text": "Vilket är världens högsta vattenfall?",
+      "image": "/assets/quiz/angelfallen.jpg",
       "choices": [
         "Niagarafallen",
         "Angelfallen",

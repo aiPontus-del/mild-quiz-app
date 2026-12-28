@@ -10,13 +10,13 @@
     {"text":"Vilken stad ligger längst norrut?","choices":["Köpenhamn","Moskva","Edinburgh","Malmö"],"correct":2,"timeLimit":20},
     {"type":"map","text":"Var ligger Area 51, basen där USA påstås gömma utomjordingar?","area":"world","lat":37.235,"lon":-115.811,"place":"Area 51, Nevada","timeLimit":40},
     {"type":"blur","text":"Vilken stad är vi i?","image":"/assets/quiz/budapest.jpg","choices":["Budapest","London","Wien","Prag"],"correct":0,"timeLimit":25},
-    {"type":"map","text":"”Dra åt Timbuktu!” Var skulle man hamna då?","area":"world","lat":16.773,"lon":-3.007,"place":"Timbuktu, Mali","timeLimit":40},
+    {"type":"map","text":"”Dra åt Timbuktu!” Var skulle man hamna då?","image":"/assets/quiz/timbuktu.jpg","area":"world","lat":16.773,"lon":-3.007,"place":"Timbuktu, Mali","timeLimit":40},
     {"type":"order","text":"Ordna städerna från väst till öst","choices":["Göteborg","Neapel","Stockholm","Helsingfors"],"facts":["12° öst","14° öst","18° öst","25° öst"],"timeLimit":40},
     {"type":"map","text":"Var ligger Legoland, det allra första?","area":"europe","lat":55.735,"lon":9.128,"place":"Billund, Danmark","timeLimit":40},
     {"type":"multi","text":"Vilka huvudstäder ligger söder om ekvatorn?","choices":["Nairobi","Quito","Singapore","Bogotá"],"correct":[0,1],"timeLimit":25},
-    {"type":"map","text":"Var kan man sova på Icehotel?","area":"sweden","lat":67.851,"lon":20.594,"place":"Jukkasjärvi","timeLimit":40},
+    {"type":"map","text":"Var kan man sova på Icehotel?","image":"/assets/quiz/icehotel.jpg","area":"sweden","lat":67.851,"lon":20.594,"place":"Jukkasjärvi","timeLimit":40},
     {"type":"truefalse","text":"Rom ligger längre norrut än New York.","correct":0,"timeLimit":15},
     {"type":"closest","text":"Ungefär hur många kilometer är det fågelvägen mellan Malmö och Kiruna?","answer":1410,"min":500,"max":3000,"unit":"km","timeLimit":25},
-    {"type":"map","text":"Var står slottet Bran, som marknadsförs som Draculas slott?","area":"europe","lat":45.515,"lon":25.367,"place":"Bran, Rumänien","timeLimit":40,"double":true}
+    {"type":"map","text":"Var står slottet Bran, som marknadsförs som Draculas slott?","image":"/assets/quiz/bran.jpg","area":"europe","lat":45.515,"lon":25.367,"place":"Bran, Rumänien","timeLimit":40,"double":true}
   ]
 }

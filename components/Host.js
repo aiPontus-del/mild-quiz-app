@@ -204,8 +204,8 @@ export function HostPreview({ question, qIndex, total, paused, muted }) {
           {paused && <Paused />}
         </div>
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: u(22) }}>
-          {question.type === 'blur' && <BlurredImage src={question.image} max={u(280)} />}
-          <Media image={question.type === 'blur' ? null : question.image} video={question.video} id={question.key} paused={paused} muted={muted} max={u(280)} />
+          {question.type === 'blur' && <BlurredImage src={question.image} max={u(295)} />}
+          <Media image={question.type === 'blur' ? null : question.image} video={question.video} id={question.key} paused={paused} muted={muted} max={u(295)} />
           <h1 style={{ ...big, fontSize: fit(question.text, media ? [[50, 46], [90, 36], [999, 30]] : [[40, 76], [80, 60], [999, 48]]), lineHeight: 1.16, maxWidth: u(1040) }}>{question.text}</h1>
         </div>
         <p style={{ margin: 0, fontSize: u(24), fontWeight: 700 }}>Gör dig redo att svara</p>
@@ -234,9 +234,22 @@ function Timer({ timeLeft, timeLimit }) {
 
 const HOW = { multi: 'Välj alla rätta svar', order: 'Lägg dem i rätt ordning på mobilen', map: 'Sätt din pin på mobilen, närmast vinner', closest: 'Gissa på skalan, närmast vinner' };
 
+// An image or a video gets the height that the question's text leaves in the frame.
+const MEDIA_TEXT = [[50, 34], [90, 28], [999, 23]];
+const roomForMedia = (text, note) => {
+  const size = MEDIA_TEXT.find(([max]) => text.length <= max)?.[1] || 23;
+  const perLine = 536 / (size * 0.74);
+  let lines = 1, used = 0;
+  for (const word of text.split(/\s+/)) {
+    if (used && used + 1 + word.length > perLine) { lines += 1; used = word.length; } else used += (used ? 1 : 0) + word.length;
+  }
+  return Math.max(150, Math.min(300, 345 - note - lines * size * 1.16));
+};
+
 export function HostQuestion({ qIndex, total, question, timeLeft, timeLimit, answeredCount, playerCount, paused, muted }) {
   const { type, unit } = question;
   const media = question.image || question.video;
+  const mediaMax = u(roomForMedia(question.text, question.double ? (HOW[type]?.length > 30 ? 94 : 56) : HOW[type] ? 44 : 0));
   const end = (v) => <span>{v}{unit ? ` ${unit}` : ''}</span>;
   return (
     <Stage>
@@ -249,9 +262,9 @@ export function HostQuestion({ qIndex, total, question, timeLeft, timeLimit, ans
               <span><span key={answeredCount} style={{ display: 'inline-block', animation: answeredCount > 0 ? 'qzBump .3s ease' : 'none' }}>{answeredCount}</span> av {playerCount} svar</span>
             </div>
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: u(16) }}>
-              {type === 'blur' && <BlurredImage src={question.image} endsAt={question.endsAt} timeLimit={timeLimit} paused={paused} max={u(240)} />}
-              <Media image={type === 'blur' ? null : question.image} video={question.video} id={question.key} paused={paused} muted={muted} max={u(210)} />
-              <h1 style={{ ...big, fontSize: fit(question.text, media ? [[50, 34], [90, 28], [999, 23]] : [[45, 58], [80, 46], [999, 37]], 536), lineHeight: 1.16, overflowWrap: 'break-word' }}>{question.text}</h1>
+              {type === 'blur' && <BlurredImage src={question.image} endsAt={question.endsAt} timeLimit={timeLimit} paused={paused} max={mediaMax} />}
+              <Media image={type === 'blur' ? null : question.image} video={question.video} id={question.key} paused={paused} muted={muted} max={mediaMax} />
+              <h1 style={{ ...big, fontSize: fit(question.text, media ? MEDIA_TEXT : [[45, 58], [80, 46], [999, 37]], 536), lineHeight: 1.16, overflowWrap: 'break-word' }}>{question.text}</h1>
             </div>
             {(HOW[type] || question.double) && (
               <div style={{ display: 'flex', alignItems: 'center', gap: u(12), flexWrap: 'wrap', fontSize: u(22), fontWeight: 700 }}>

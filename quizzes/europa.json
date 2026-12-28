@@ -15,6 +15,7 @@
     },
     {
       "text": "Vilken flod rinner genom Wien, Budapest och Belgrad?",
+      "image": "/assets/quiz/donau.jpg",
       "choices": [
         "Rhen",
         "Donau",
@@ -75,6 +76,7 @@
     },
     {
       "text": "Vilken storstad ligger på två kontinenter?",
+      "image": "/assets/quiz/istanbul.jpg",
       "choices": [
         "Aten",
         "Istanbul",
@@ -115,6 +117,7 @@
     },
     {
       "text": "Vilket land har Lissabon som huvudstad?",
+      "image": "/assets/quiz/lissabon.jpg",
       "choices": [
         "Spanien",
         "Portugal",
@@ -136,6 +139,7 @@
     {
       "type": "truefalse",
       "text": "Reykjavik är världens nordligaste huvudstad i ett självständigt land.",
+      "image": "/assets/quiz/reykjavik.jpg",
       "correct": 0
     },
     {

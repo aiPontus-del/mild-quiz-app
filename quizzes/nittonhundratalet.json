@@ -35,6 +35,7 @@
     },
     {
       "text": "Vilket år landade människor på månen första gången?",
+      "image": "/assets/quiz/manen.jpg",
       "choices": [
         "1965",
         "1969",
@@ -85,6 +86,7 @@
     },
     {
       "text": "Vilken indisk ledare förespråkade ickevåld i kampen för självständighet?",
+      "image": "/assets/quiz/gandhi.jpg",
       "choices": [
         "Nehru",
         "Gandhi",
@@ -105,6 +107,7 @@
     },
     {
       "text": "Vilken mur delade en tysk stad 1961–1989?",
+      "image": "/assets/quiz/berlinmuren.jpg",
       "choices": [
         "Hadrianus mur",
         "Berlinmuren",
@@ -115,6 +118,7 @@
     },
     {
       "text": "Vem höll talet 'I Have a Dream' 1963?",
+      "image": "/assets/quiz/king.jpg",
       "choices": [
         "Malcolm X",
         "Martin Luther King",

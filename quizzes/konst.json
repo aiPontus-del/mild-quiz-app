@@ -5,6 +5,7 @@
   "questions": [
     {
       "text": "Vem målade takfresken i Sixtinska kapellet?",
+      "image": "/assets/quiz/sixtinska.jpg",
       "choices": [
         "Rafael",
         "Michelangelo",
@@ -25,6 +26,7 @@
     },
     {
       "text": "Vem skar av sig en del av sitt öra?",
+      "image": "/assets/quiz/vangogh.jpg",
       "choices": [
         "Gauguin",
         "Van Gogh",
@@ -45,6 +47,7 @@
     },
     {
       "text": "I vilket museum hänger Mona Lisa?",
+      "image": "/assets/quiz/monalisa.jpg",
       "choices": [
         "Prado",
         "Louvren",
@@ -65,6 +68,7 @@
     },
     {
       "text": "Vilken stil kännetecknas av ljus, korta penseldrag och Monet?",
+      "image": "/assets/quiz/nackrosor.jpg",
       "choices": [
         "Barock",
         "Impressionism",
@@ -75,6 +79,7 @@
     },
     {
       "text": "Vilken nederländsk 1600-talsmästare målade 'Nattvakten'?",
+      "image": "/assets/quiz/nattvakten.jpg",
       "choices": [
         "Vermeer",
         "Rembrandt",
@@ -85,6 +90,7 @@
     },
     {
       "text": "Vem skapade skulpturen 'Tänkaren'?",
+      "image": "/assets/quiz/tankaren.jpg",
       "choices": [
         "Rodin",
         "Bernini",
@@ -136,6 +142,7 @@
     {
       "type": "truefalse",
       "text": "Vermeers 'Flicka med pärlörhänge' är ett nederländskt verk.",
+      "image": "/assets/quiz/parlorhange.jpg",
       "correct": 0
     },
     {
