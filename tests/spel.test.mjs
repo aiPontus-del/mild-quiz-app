@@ -3,7 +3,7 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { io } from 'socket.io-client';
 
@@ -498,6 +498,18 @@ describe('Mild Quiz', { concurrency: true }, () => {
     assert.deepEqual(QZ.origin('antiken'), { custom: true, bundled: true });
     assert.ok((await QZ.remove('antiken')).ok);
     assert.notEqual(QZ.get('antiken').questions[0].text, 'Min version?');
+  });
+
+  test('alla medföljande quiz är giltiga och deras bilder finns', () => {
+    const { validate } = createRequire(import.meta.url)('../lib/quizzes-fs.js');
+    const files = readdirSync(`${ROOT}quizzes`).filter((f) => f.endsWith('.json'));
+    const ids = files.map((f) => {
+      const quiz = JSON.parse(readFileSync(`${ROOT}quizzes/${f}`, 'utf8'));
+      assert.equal(validate(quiz), null, f);
+      for (const { image } of quiz.questions) if (image?.startsWith('/')) assert.ok(existsSync(`${ROOT}public${image}`), `${f}: ${image} saknas`);
+      return quiz.id;
+    });
+    assert.equal(new Set(ids).size, files.length, 'två quiz har samma id');
   });
 
   test('orimliga värden stoppas när quizet sparas', async () => {

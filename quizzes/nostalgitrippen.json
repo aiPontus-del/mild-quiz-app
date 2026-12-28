@@ -1,0 +1,22 @@
+{
+  "id": "nostalgitrippen",
+  "title": "Nostalgitrippen",
+  "description": "Bandspelare, Bingolotto och VM-brons. För dig som minns 1990-talet, eller låtsas.",
+  "questions": [
+    {"type":"blur","text":"Vad är det här?","image":"/assets/quiz/kassett.jpg","choices":["En diskett","Ett videoband","Ett tv-spel","Ett kassettband"],"correct":3,"timeLimit":25},
+    {"type":"closest","text":"Vilket år hade Expedition Robinson premiär i svensk tv?","answer":1997,"min":1985,"max":2015,"timeLimit":25},
+    {"text":"Vem vann den allra första säsongen?","choices":["Emma Andersson","Martin Melin","Robert ”Robban” Andersson","Paolo Roberto"],"correct":1,"timeLimit":20},
+    {"type":"truefalse","text":"Barbie Girl gjordes av en svensk grupp.","correct":1,"timeLimit":15},
+    {"text":"Vad jobbade Gustav i ”Svensson, Svensson” med?","choices":["Vaktmästare","Busschaufför","Bilhandlare","Brevbärare"],"correct":3,"timeLimit":20},
+    {"type":"closest","text":"Hur många gram vägde Nokia 3310?","answer":133,"min":50,"max":400,"unit":"gram","timeLimit":25},
+    {"type":"order","text":"Ordna tv-premiärerna, den äldsta först","choices":["Bingolotto i TV4","Svensson, Svensson","Big Brother","Idol"],"facts":["1991","1994","2000","2004"],"timeLimit":40},
+    {"type":"multi","text":"Vilka är låtar med Ace of Base?","choices":["All That She Wants","The Sign","Beautiful Life","What Is Love"],"correct":[0,1,2],"timeLimit":25},
+    {"type":"map","text":"Var låg den stora rockfestivalen Hultsfred?","area":"sweden","lat":57.49,"lon":15.84,"place":"Hultsfred, Småland","timeLimit":40},
+    {"text":"Sverige slog Bulgarien med 4–0 i bronsmatchen i VM 1994. Vem gjorde INTE mål?","choices":["Håkan Mild","Tomas Brolin","Martin Dahlin","Henrik Larsson"],"correct":2,"timeLimit":25},
+    {"type":"truefalse","text":"Namnet Tamagotchi är en blandning av de japanska orden för ägg och klocka.","correct":0,"timeLimit":15},
+    {"text":"Vem vann den första säsongen av Idol 2004?","choices":["Daniel Lindström","Darin","Agnes","Markus Fagervall"],"correct":0,"timeLimit":20},
+    {"type":"order","text":"Ordna prylarna, den äldsta först","choices":["Walkman","Game Boy","Tamagotchi","iPod"],"facts":["1979","1989","1996","2001"],"timeLimit":40},
+    {"type":"closest","text":"Hur många dagar pågick den första säsongen av svenska Big Brother?","answer":103,"min":10,"max":365,"unit":"dagar","timeLimit":25},
+    {"text":"”Håll dig till höger, Svensson” var en hitlåt. Vad handlade den om?","choices":["Politik","Högertrafiken","Rulltrappor","Köerna på Systembolaget"],"correct":1,"timeLimit":20,"double":true}
+  ]
+}

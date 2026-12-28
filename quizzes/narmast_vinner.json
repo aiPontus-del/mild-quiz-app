@@ -1,0 +1,22 @@
+{
+  "id": "narmast-vinner",
+  "title": "Närmast vinner",
+  "description": "Ingen kan svaren. Den som gissar minst fel tar hem det.",
+  "questions": [
+    {"type":"closest","text":"Hur många tusen öar har Sverige?","answer":268,"min":1,"max":1000,"unit":"tusen","timeLimit":25},
+    {"type":"closest","text":"Ungefär hur många meter hann regalskeppet Vasa segla innan det sjönk?","answer":1300,"min":0,"max":5000,"unit":"meter","timeLimit":25},
+    {"text":"Vilken huvudstad ligger närmast Stockholm, fågelvägen?","choices":["Tallinn","Helsingfors","Oslo","Riga"],"correct":0,"timeLimit":20},
+    {"type":"closest","text":"Hur lång var världens längsta man genom tiderna, Robert Wadlow?","answer":272,"min":200,"max":300,"unit":"cm","timeLimit":25},
+    {"type":"map","text":"Var ligger Påskön, ön med de stora stenhuvudena?","area":"world","lat":-27.12,"lon":-109.35,"place":"Påskön, Chile","timeLimit":40},
+    {"type":"closest","text":"Hur många avsnitt gjordes av tv-serien Vänner?","answer":236,"min":50,"max":500,"unit":"avsnitt","timeLimit":25},
+    {"type":"order","text":"Ordna bollarna från lättast till tyngst","choices":["Golfboll","Tennisboll","Fotboll","Basketboll"],"facts":["ca 46 g","ca 58 g","ca 430 g","ca 600 g"],"timeLimit":40},
+    {"type":"closest","text":"Hur många meter hög är Turning Torso i Malmö?","answer":190,"min":50,"max":400,"unit":"meter","timeLimit":25},
+    {"text":"Vilken händelse ligger närmast Kleopatras liv i tid?","choices":["Cheopspyramiden byggs","Första iPhonen släpps","Månlandningen","Stonehenge börjar byggas"],"correct":2,"timeLimit":20},
+    {"type":"closest","text":"Hur många grader är det svenska värmerekordet?","answer":38,"min":30,"max":55,"unit":"°C","timeLimit":25},
+    {"type":"truefalse","text":"På planeten Venus tar ett varv runt den egna axeln längre tid än ett varv runt solen.","correct":0,"timeLimit":15},
+    {"type":"multi","text":"Vilka får plats på längden på en fotbollsplan som är 105 meter?","choices":["En blåval","En jumbojet","Titanic","Turning Torso, om den låg ner"],"correct":[0,1],"timeLimit":25},
+    {"type":"closest","text":"Hur många meter lång är Ölandsbron?","answer":6072,"min":1000,"max":20000,"unit":"meter","timeLimit":25},
+    {"type":"map","text":"Var ligger Treriksröset, Sveriges nordligaste punkt?","area":"sweden","lat":69.06,"lon":20.549,"place":"Treriksröset","timeLimit":40},
+    {"type":"closest","text":"På hur många miljoner sätt kan man sätta ihop sex vanliga legobitar med åtta knoppar?","answer":915,"min":1,"max":3000,"unit":"miljoner","timeLimit":25,"double":true}
+  ]
+}

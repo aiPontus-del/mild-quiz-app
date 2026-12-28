@@ -1,0 +1,22 @@
+{
+  "id": "gissa-reklamfilmen",
+  "title": "Gissa reklamfilmen",
+  "description": "Du får handlingen eller sloganen. Vad ville de sälja?",
+  "questions": [
+    {"text":"Killarna på festen undrar: ”Var é brudarna?” De är hemma hos nörden. Vad har han som lockar?","choices":["Läsk från Trocadero","Kexchoklad","Chips från OLW","Ett par Billys Pan Pizza"],"correct":2,"timeLimit":25},
+    {"text":"En gorilla spelar trummor till Phil Collins ”In the Air Tonight”. Vad är det reklam för?","choices":["Hörlurar","Choklad","Bananer","Deodorant"],"correct":1,"timeLimit":20},
+    {"text":"Fåret Frank var i flera år ansiktet utåt för vilket företag?","choices":["Tele2","Telia","Halebop","Com Hem"],"correct":0,"timeLimit":20},
+    {"type":"closest","text":"Vilket år sändes den första ICA-reklamen med Stig?","answer":2001,"min":1985,"max":2020,"timeLimit":25},
+    {"text":"Nya bilen förlorar taket till en grävskopa. Ägaren ringer från en telefonkiosk och stammar: ”En … cab?” Vem ringer han?","choices":["Bilia","Assistancekåren","Trygg-Hansa","Bilprovningen"],"correct":2,"timeLimit":25},
+    {"type":"map","text":"Jean-Claude Van Damme gör spagat mellan två backande Volvolastbilar. Var i Europa filmades det?","area":"europe","lat":38.856,"lon":-3.97,"place":"Flygplatsen i Ciudad Real, Spanien","timeLimit":40},
+    {"type":"truefalse","text":"Nikes slogan ”Just do it” inspirerades av en dödsdömd mördares sista ord.","correct":0,"timeLimit":15},
+    {"type":"blur","text":"Vilket djur har Coca-Cola gjort till julkändis i sina reklamfilmer?","image":"/assets/quiz/isbjorn.jpg","choices":["Snöuggla","Ren","Säl","Isbjörn"],"correct":3,"timeLimit":25},
+    {"type":"order","text":"Ordna reklamfilmerna, den äldsta först","choices":["Apples ”1984”","Budweisers ”Whassup?”","Cadburys trummande gorilla","Volvos spagat med Van Damme"],"facts":["1984","1999","2007","2013"],"timeLimit":40},
+    {"text":"En gammal lampa ställs ut i regnet. ”Du är galen, den har inga känslor”, säger en svensk man. Vem är avsändaren?","choices":["Clas Ohlson","IKEA","Blocket","Osram"],"correct":1,"timeLimit":25},
+    {"text":"Morfar ”delar” med barnbarnen, tar nästan allt själv och säger ”gott gotti-gott-gott”. Vad äter han?","choices":["Glass","Köttbullar","Ostbågar","Prinsesstårta"],"correct":0,"timeLimit":20},
+    {"type":"multi","text":"Vilka har köpt reklamplats under Super Bowl?","choices":["Oatly","H&M","Apple","Systembolaget"],"correct":[0,1,2],"timeLimit":25},
+    {"type":"truefalse","text":"Det var Coca-Cola som hittade på att jultomten har röda kläder.","correct":1,"timeLimit":15},
+    {"text":"”Får du oväntat besök?” Vilket kaffe borde du ha hemma?","choices":["Zoégas","Gevalia","Löfbergs","Arvid Nordquist"],"correct":1,"timeLimit":15},
+    {"type":"closest","text":"Hur många filmer hade ICA hunnit sända när Stig slutade 2015?","answer":512,"min":20,"max":1500,"unit":"filmer","timeLimit":25,"double":true}
+  ]
+}
