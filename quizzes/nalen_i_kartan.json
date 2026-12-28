@@ -4,7 +4,7 @@
   "description": "Hell, Batman och Ullared. Hur bra koll har du på kartan?",
   "questions": [
     {"type":"map","text":"Dags att fynda på Gekås! Var ligger Ullared?","area":"sweden","lat":57.136,"lon":12.715,"place":"Ullared, Halland","timeLimit":40},
-    {"type":"map","text":"Det finns en stad i Turkiet som heter Batman. Var?","area":"europe","lat":37.887,"lon":41.132,"place":"Batman, Turkiet","timeLimit":40},
+    {"type":"map","text":"Det finns en stad i Turkiet som heter Batman. Var?","area":"world","lat":37.887,"lon":41.132,"place":"Batman, Turkiet","timeLimit":40},
     {"type":"truefalse","text":"Det är närmare från Malmö till Milano än från Malmö till Kiruna.","correct":0,"timeLimit":15},
     {"type":"map","text":"Far åt … Hell! Var ligger den norska orten?","area":"europe","lat":63.445,"lon":10.905,"place":"Hell, strax öster om Trondheim","timeLimit":40},
     {"text":"Vilken stad ligger längst norrut?","choices":["Köpenhamn","Moskva","Edinburgh","Malmö"],"correct":2,"timeLimit":20},
