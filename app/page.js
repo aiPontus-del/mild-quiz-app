@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { getSocket } from '@/lib/socketClient';
 import { Sound } from '@/lib/sound';
+import { loadMap } from '@/components/WorldMap';
 import { PlayerJoin, PlayerWaiting, PlayerPreview, PlayerAnswer, PlayerFeedback } from '@/components/Player';
 
 function PlayerInner() {
@@ -57,7 +58,7 @@ function PlayerInner() {
     if (s.connected) onConnect(); else s.on('connect', onConnect);
 
     s.on('game:countdown', () => { setPaused(false); setPhase('waiting'); });
-    s.on('game:preview', (data) => { setQ(data); clearAnswer(); setPaused(false); setPhase('preview'); });
+    s.on('game:preview', (data) => { if (data.type === 'map') loadMap().catch(() => {}); setQ(data); clearAnswer(); setPaused(false); setPhase('preview'); });
     s.on('game:question', (data) => {
       setQ(data); setPaused(false); setPhase('question');
       if (pending.current && pending.current.key === data.key) sendPending();
@@ -101,8 +102,8 @@ function PlayerInner() {
   if (paused && (phase === 'waiting' || phase === 'preview')) return <Center><PlayerWaiting name={name} avatar={avatar} title="Pausad" subtitle="Värden har pausat spelet…" /></Center>;
   if (phase === 'waiting') return <Center><PlayerWaiting name={name} avatar={avatar} /></Center>;
   if (phase === 'preview') return <Center><PlayerPreview qIndex={q.qIndex} total={q.total} double={q.double} /></Center>;
-  if (phase === 'question') return <Center><PlayerAnswer qLabel={`Fråga ${q.qIndex + 1} · ${name}`} timeLeft={timeLeft} locked={locked} sending={sending} paused={paused} type={q.type} choiceCount={(q.choices || []).length} choices={q.choices} min={q.min} max={q.max} unit={q.unit} double={q.double} onSubmit={submit} /></Center>;
-  if (phase === 'results') return <Center><PlayerFeedback correct={result.correct} points={result.points} bonus={result.bonus} streak={result.streak} double={result.double} score={result.score} rank={result.rank} guess={result.guess} answer={result.answer} dist={result.dist} unit={result.unit} /></Center>;
+  if (phase === 'question') return <Center><PlayerAnswer qKey={q.key} qLabel={`Fråga ${q.qIndex + 1} · ${name}`} timeLeft={timeLeft} locked={locked} sending={sending} paused={paused} type={q.type} choiceCount={(q.choices || []).length} choices={q.choices} min={q.min} max={q.max} unit={q.unit} area={q.area} double={q.double} onSubmit={submit} /></Center>;
+  if (phase === 'results') return <Center><PlayerFeedback correct={result.correct} points={result.points} bonus={result.bonus} streak={result.streak} double={result.double} score={result.score} rank={result.rank} guess={result.guess} answer={result.answer} dist={result.dist} unit={result.unit} type={result.type} place={result.place} /></Center>;
   if (phase === 'over') return <Center><PlayerWaiting name={name} avatar={avatar} title="Spelet är slut" subtitle="Tack för att du spelade! Kolla storbilden för vinnaren." /></Center>;
   return null;
 }

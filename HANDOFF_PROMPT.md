@@ -69,6 +69,7 @@ lib/store.js           Redis: rum och egna quiz
 lib/quizzes-fs.js      Läser, validerar, sparar och raderar quiz
 lib/admin-auth.js      Lösenordskontroll för quiz-API:t
 lib/video.js           Känner igen videolänkar som inte går att spela
+lib/map.js             Kartans områden, projektion och avstånd (delas av server och webbläsare)
 lib/game.js            Svarsformernas färger (poängfunktionen här används inte)
 lib/socketClient.js    Webbläsarens Socket.IO-anslutning
 lib/sound.js           Ljud och musik med WebAudio, inga ljudfiler
@@ -130,14 +131,21 @@ kontrollen.
 - Rätt svar ger 500 till 1 000 poäng beroende på hur snabbt det kom.
 - En svit ger 100 extra poäng per tidigare rätt svar i rad, högst 500.
 - Frågor med `double` ger dubbla poäng, bonusen inräknad.
-- För `closest` (närmast vinner) får alla poäng efter hur nära de gissat. Bara den som är närmast
+- Suddig bild ger i stället 200 till 1 000, eftersom det blir lättare ju längre man väntar.
+- Rätt ordning ger bara poäng om hela ordningen stämmer.
+- För `closest` (närmast vinner) och `map` (pin på karta) får alla poäng efter hur nära de gissat. Bara den som är närmast
   räknas som rätt och behåller sin svit.
 
 ### Quiz
 
-Frågetyperna är `single`, `truefalse`, `multi` och `closest`. Formatet för de tre första står i
-`QUIZZES.md`. `closest` har `answer`, `min`, `max` och valfri `unit` i stället för `choices` och
-`correct`. `quizzes/blandat.json` har exempel på alla fyra.
+Frågetyperna är `single`, `truefalse`, `multi`, `closest`, `map`, `order` och `blur`. Formatet står i
+`QUIZZES.md`, och `quizzes/blandat.json` har exempel på alla sju. En ny typ ska läggas till i
+`server.js` (`shuffledQuestion`, `questionPublic`, `endQuestion`, `resultsSnapshot`, `player:answer`),
+`lib/quizzes-fs.js`, `app/admin/page.js`, `components/Player.js`, `components/Host.js` och testerna.
+
+Kartan är en egen fil, `public/assets/karta-1.json` (100 kB komprimerad, laddas ner en gång per mobil).
+Den byggs av `scripts/bygg-karta.mjs` från Natural Earth, som är fri att använda. Ingen karttjänst
+eller nyckel behövs. Byt nummer i filnamnet om kartan ändras.
 
 När ett quiz öppnas i `/admin` följer en `version` med. Har någon annan sparat under tiden svarar API:t
 409 och redigeraren frågar innan den skriver över. **Ladda ner säkerhetskopia** i `/admin` sparar alla
@@ -188,9 +196,7 @@ schemalagda körningar när repot varit orört i 60 dagar. Slå då på den igen
 
 Ordnade efter hur mycket de kan störa.
 
-1. **Närmast vinner ser motsägelsefullt ut.** Den som inte var närmast får skärmen för fel svar,
-   men med poäng.
-2. **Next.js 14 får inga fler säkerhetsrättningar.** `npm audit` visar kända sårbarheter. Byt
+1. **Next.js 14 får inga fler säkerhetsrättningar.** `npm audit` visar kända sårbarheter. Byt
    huvudversion i en egen pull request och testa ett helt spel efteråt.
 
 Fler idéer finns i `IDEAS.md`.
@@ -204,13 +210,9 @@ npm test
 Testerna startar en lokal server med låtsas-Redis och spelar riktiga omgångar på ungefär 30
 sekunder. De rör inte produktion. Stäng `npm run dev` först, eftersom båda använder `.next`.
 
-Resultatet ska vara 25 godkända och 0 underkända.
+Resultatet ska vara 26 godkända och 0 underkända.
 
 Testerna täcker servern, inte utseendet. Prova ändringar i gränssnittet med ett värdfönster och
 minst två spelare, varav en på en riktig mobil.
 
 Efter en deploy: kontrollera loggen, räkna quizen i `/admin` och spela ett kort testspel.
-
-## Bra första uppgifter
-
-Börja med problem 4. Det är en liten ändring.

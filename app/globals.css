@@ -39,3 +39,9 @@ input{font-family:inherit}
   .qz-phone-screen{height:auto;min-height:100vh;min-height:100dvh;border-radius:0}
   .qz-answer{padding:14px 12px 12px}
 }
+/* Rätt ordning: up and down buttons, beside each other when the phone is held sideways */
+.qz-arrows{align-self:stretch;display:flex;flex-direction:column;gap:2px}
+@media (max-height:480px){
+  .qz-tall{display:none}
+  .qz-arrows{flex-direction:row}
+}

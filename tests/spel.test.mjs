@@ -55,7 +55,9 @@ async function lobby(names, quizId = 'blandat') {
 function answerFor(shown, right) {
   const q = blandat.questions.find((x) => x.text === shown.text);
   if (q.type === 'closest') return right ? q.answer : q.min;
+  if (q.type === 'map') return right ? { lat: q.lat, lon: q.lon } : { lat: 59.33, lon: 18.06 };
   if (q.type === 'truefalse') return right ? q.correct : 1 - q.correct;
+  if (q.type === 'order') { const order = q.choices.map((c) => shown.choices.indexOf(c)); return right ? order : order.reverse(); }
   const correct = [q.correct].flat().map((i) => shown.choices.indexOf(q.choices[i]));
   if (q.type === 'multi') return right ? correct : correct.slice(0, 1);
   return right ? correct[0] : shown.choices.findIndex((_, i) => i !== correct[0]);
@@ -89,6 +91,7 @@ describe('Mild Quiz', { concurrency: true }, () => {
       const shown = await waitFor(good, 'game:question', (q) => q.qIndex === i);
       assert.equal(shown.correct, undefined, 'facit får inte skickas till spelarna');
       assert.equal(shown.answer, undefined, 'facit får inte skickas till spelarna');
+      for (const hidden of ['lat', 'lon', 'place', 'facts', 'image']) assert.equal(shown[hidden], undefined, `${hidden} får inte skickas till spelarna`);
       good.emit('player:answer', { answer: answerFor(shown, true) });
       bad.emit('player:answer', { answer: answerFor(shown, false) });
       await waitFor(host, 'game:answered', (a) => a.count === 2);
@@ -106,6 +109,62 @@ describe('Mild Quiz', { concurrency: true }, () => {
     assert.ok(mine.every((r) => r.correct));
     assert.equal(podium[0].score, mine.reduce((sum, r) => sum + r.points, 0));
     assert.equal(podium.find((p) => p.name === 'Tyst').score, 0);
+  });
+
+  test('pin, ordning och suddig bild rättas och finns kvar när värden laddar om', async () => {
+    process.env.MQ_REDIS_MOCK = '1';
+    const { host, players: [near, far, silent], pin, token } = await lobby(['Nära', 'Långt', 'Tyst']);
+    const at = (type) => blandat.questions.findIndex((q) => q.type === type);
+    const goTo = async (type) => {
+      host.emit(host.log.some((e) => e.event === 'game:results' && e.data.qIndex === at(type) - 1) ? 'host:next' : 'host:skip');
+      return waitFor(near, 'game:question', (q) => q.qIndex === at(type));
+    };
+    host.emit('host:start');
+    for (let i = 0; i < at('map') - 1; i++) {
+      await waitFor(host, 'game:countdown', () => true);
+      host.emit('host:skip');
+    }
+    await goTo('map');
+    for (const bad of [null, 5, {}, { lat: 'x', lon: 1 }, { lat: NaN, lon: 1 }]) assert.equal((await ask(near, 'player:answer', { answer: bad })).ok, false);
+    assert.ok((await ask(near, 'player:answer', { answer: { lat: -12, lon: -77 } })).ok); // Lima
+    assert.ok((await ask(far, 'player:answer', { answer: { lat: 999, lon: 18 } })).ok); // utanför kartan
+    host.emit('host:reveal');
+    const map = await waitFor(host, 'game:results', (r) => r.type === 'map');
+    assert.deepEqual(map.guesses.map((g) => g.name), ['Nära', 'Långt']);
+    assert.ok(map.guesses[0].dist > 450 && map.guesses[0].dist < 550, `${map.guesses[0].dist} km`);
+    assert.equal(map.guesses[1].guess.lat, 80);
+    assert.equal(map.place, 'Machu Picchu, Peru');
+    const mine = await waitFor(near, 'you:result');
+    assert.ok(mine.correct && mine.points > 850 && mine.points < 1000);
+    assert.equal((await waitFor(far, 'you:result')).correct, false);
+    assert.equal((await waitFor(silent, 'you:result')).points, 0);
+    const reloaded = connect();
+    assert.ok((await ask(reloaded, 'host:resume', { pin, token })).ok);
+    const again = await waitFor(reloaded, 'game:results');
+    assert.equal(again.question.text, 'Var ligger Machu Picchu?');
+    assert.ok((await ask(host, 'host:resume', { pin, token })).ok);
+
+    const order = await goTo('order');
+    const right = answerFor(order, true);
+    assert.notDeepEqual(right, [0, 1, 2, 3], 'får inte ligga rätt från början');
+    for (const bad of [[0, 1, 2], [0, 0, 1, 2], [0, 1, 2, 4], 'abcd']) assert.equal((await ask(near, 'player:answer', { answer: bad })).ok, false);
+    await ask(near, 'player:answer', { answer: right });
+    await ask(far, 'player:answer', { answer: [right[0], right[1], right[3], right[2]] });
+    host.emit('host:reveal');
+    const sorted = await waitFor(host, 'game:results', (r) => r.type === 'order');
+    assert.deepEqual(sorted.distribution, [2, 2, 1, 1]);
+    assert.deepEqual(sorted.correct.map((i) => sorted.choices[i]), blandat.questions[at('order')].choices);
+    assert.equal((await waitFor(far, 'you:result', (r) => r.type === undefined)).points, 0, 'bara helt rätt ordning ger poäng');
+
+    const blur = await goTo('blur');
+    assert.match((await waitFor(host, 'game:question', (q) => q.type === 'blur')).image, /suddig/);
+    await ask(near, 'player:answer', { answer: answerFor(blur, true) });
+    await sleep(3000);
+    await ask(far, 'player:answer', { answer: answerFor(blur, true) });
+    host.emit('host:reveal');
+    const last = async (s) => { await sleep(200); return s.log.filter((e) => e.event === 'you:result').at(-1).data; };
+    const [fast, slow] = [await last(near), await last(far)];
+    assert.ok(fast.base - slow.base > 80, `${fast.base} mot ${slow.base}`); // 3 av 25 sekunder
   });
 
   test('spelare som återansluter innan den gamla anslutningen stängts är kvar', async () => {
@@ -453,6 +512,16 @@ describe('Mild Quiz', { concurrency: true }, () => {
     assert.equal(check(closest), null);
     assert.match(check({ ...closest, answer: 3.14 }), /heltal/);
     assert.match(check({ ...closest, answer: null }), /rätt svar/);
+    const map = { type: 'map', area: 'europe', lat: 48.9, lon: 2.3 };
+    assert.equal(check(map), null);
+    assert.match(check({ ...map, lat: '' }), /markera rätt plats/);
+    assert.match(check({ ...map, lat: -13 }), /utanför kartan/);
+    assert.match(check({ ...map, area: 'toString' }), /välj karta/);
+    const order = { type: 'order', choices: ['A', 'B', 'C', 'D'] };
+    assert.equal(check(order), null);
+    assert.match(check({ ...order, choices: ['A', 'B', 'C', 'a '] }), /likadant/);
+    assert.match(check({ ...single, type: 'blur' }), /suddig/);
+    assert.equal(check({ ...single, type: 'blur', image: '/x.jpg' }), null);
     assert.equal(normQuestion({ ...single, timeLimit: -5 }).timeLimit, 5, 'gamla quiz med orimlig tid går att spela');
   });
 });

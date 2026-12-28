@@ -1,9 +1,11 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { videoSite } from '@/lib/video';
+import { AREAS } from '@/lib/map';
+import WorldMap, { Pin } from '@/components/WorldMap';
 
 const SHAPE_COLORS = ['#3FA4F5', '#FFAE38', '#EF5350', '#00BFA5'];
-const blankQuestion = () => ({ type: 'single', text: '', choices: ['', '', '', ''], correct: 0, answer: '', min: 0, max: 100, unit: '', timeLimit: 20, image: '', video: '', double: false });
+const blankQuestion = () => ({ type: 'single', text: '', choices: ['', '', '', ''], correct: 0, answer: '', min: 0, max: 100, unit: '', area: 'world', lat: '', lon: '', place: '', facts: ['', '', '', ''], timeLimit: 20, image: '', video: '', double: false });
 const blankQuiz = () => ({ id: '', title: '', description: '', questions: [blankQuestion()] });
 
 const label = { fontFamily: "'JetBrains Mono',monospace", fontSize: 11, letterSpacing: '.12em', textTransform: 'uppercase', color: '#9A988E' };
@@ -25,6 +27,43 @@ function VideoCheck({ url }) {
       <video src={url} controls preload="metadata" playsInline onLoadedMetadata={() => setState('ok')} onError={() => setState('fel')}
         style={{ display: state === 'fel' ? 'none' : 'block', maxHeight: 150, maxWidth: '100%', borderRadius: 10, background: '#000' }} />
     </>
+  );
+}
+
+// The map has no names, so a place can also be pasted from Google Maps ("59.33, 18.06")
+function MapEditor({ q, set }) {
+  const [text, setText] = useState('');
+  const has = q.lat !== '' && q.lon !== '';
+  const paste = (value) => {
+    setText(value);
+    const m = value.match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);
+    if (m && Math.abs(m[1]) <= 90 && Math.abs(m[2]) <= 180) set({ lat: Number(m[1]), lon: Number(m[2]) });
+  };
+  return (
+    <div style={{ display: 'grid', gap: 10 }}>
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        <label style={{ flex: '1 1 130px' }}>
+          <div style={label}>Karta</div>
+          <select style={input} value={q.area} onChange={(e) => set({ area: e.target.value })}>
+            {Object.entries(AREAS).map(([id, a]) => <option key={id} value={id}>{a.name}</option>)}
+          </select>
+        </label>
+        <label style={{ flex: '2 1 200px' }}>
+          <div style={label}>Platsens namn (visas med svaret)</div>
+          <input style={input} value={q.place} onChange={(e) => set({ place: e.target.value })} placeholder="t.ex. Machu Picchu, Peru" />
+        </label>
+        <label style={{ flex: '2 1 200px' }}>
+          <div style={label}>Koordinater (valfritt)</div>
+          <input style={input} value={text} onChange={(e) => paste(e.target.value)} placeholder="Klistra in från Google Maps" />
+        </label>
+      </div>
+      <WorldMap area={q.area} height={360} onPick={(p) => { setText(''); set(p); }} label="Karta. Tryck för att markera rätt plats."
+        marks={has ? [{ key: 'facit', lat: Number(q.lat), lon: Number(q.lon), node: <Pin color="#00A58F" size={38} /> }] : []} />
+      <div style={{ fontSize: 13, color: '#6E6C63' }}>
+        {has ? `Rätt plats: ${Number(q.lat).toFixed(3)}, ${Number(q.lon).toFixed(3)}. ` : 'Tryck på kartan där rätt plats är. '}
+        Närmast vinner, och alla får poäng efter hur nära de kom.
+      </div>
+    </div>
   );
 }
 
@@ -128,6 +167,7 @@ export default function AdminPage() {
         text: x.text || '',
         choices: (x.type === 'truefalse' || x.type === 'closest') ? ['', '', '', ''] : (x.choices || ['', '', '', '']).concat(['', '', '', '']).slice(0, 4),
         correct: x.correct,
+        area: x.area || 'world', lat: x.lat ?? '', lon: x.lon ?? '', place: x.place || '', facts: x.facts || ['', '', '', ''],
         answer: x.answer ?? '', min: x.min ?? 0, max: x.max ?? 100, unit: x.unit || '',
         timeLimit: x.timeLimit || 20,
         image: x.image || '', video: x.video || '', double: !!x.double,
@@ -157,6 +197,8 @@ export default function AdminPage() {
         if (q.image) out.image = q.image;
         if (q.video) out.video = q.video;
         if (q.type === 'closest') { out.answer = nr(q.answer); out.min = nr(q.min); out.max = nr(q.max); if (q.unit) out.unit = q.unit; }
+        else if (q.type === 'map') { out.area = q.area; out.lat = nr(q.lat); out.lon = nr(q.lon); out.place = q.place; }
+        else if (q.type === 'order') { out.choices = q.choices; out.facts = q.facts; }
         else if (q.type === 'truefalse') { out.correct = q.correct === 1 ? 1 : 0; }
         else { out.choices = q.choices; out.correct = q.correct; }
         return out;
@@ -331,6 +373,9 @@ export default function AdminPage() {
                     <option value="truefalse">Sant / Falskt</option>
                     <option value="multi">Flera rätta</option>
                     <option value="closest">Närmast vinner (siffra)</option>
+                    <option value="map">Pin på karta</option>
+                    <option value="order">Rätt ordning</option>
+                    <option value="blur">Suddig bild</option>
                   </select>
                   <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14 }}>
                     <span style={label}>Tid (s)</span>
@@ -343,7 +388,20 @@ export default function AdminPage() {
 
                 <input style={{ ...input, marginBottom: 10, fontWeight: 600 }} value={q.text} onChange={(e) => setQ(i, { text: e.target.value })} placeholder="Skriv frågan här…" />
 
-                {q.type === 'closest' ? (
+                {q.type === 'map' ? (
+                  <MapEditor q={q} set={(patch) => setQ(i, patch)} />
+                ) : q.type === 'order' ? (
+                  <div style={{ display: 'grid', gap: 8 }}>
+                    <div style={{ fontSize: 13, color: '#6E6C63' }}>Skriv sakerna i rätt ordning, den första överst. Spelarna får dem blandade. Årtalet eller siffran till höger är valfri och visas med svaret.</div>
+                    {q.choices.map((c, ci) => (
+                      <div key={ci} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <span style={{ ...label, width: 16, fontSize: 14 }}>{ci + 1}</span>
+                        <input style={{ ...input, flex: 3 }} value={c} onChange={(e) => setChoice(i, ci, e.target.value)} placeholder={ci === 0 ? 'Först' : ci === 3 ? 'Sist' : `Nummer ${ci + 1}`} />
+                        <input style={{ ...input, flex: 1, minWidth: 80 }} value={q.facts[ci]} onChange={(e) => setQ(i, { facts: q.facts.map((f, k) => (k === ci ? e.target.value : f)) })} aria-label={`Årtal eller siffra för nummer ${ci + 1}`} placeholder="t.ex. 1969" />
+                      </div>
+                    ))}
+                  </div>
+                ) : q.type === 'closest' ? (
                   <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
                     <label style={{ flex: '1 1 120px' }}>
                       <div style={label}>Rätt svar</div>
@@ -393,8 +451,8 @@ export default function AdminPage() {
                   </div>
                 )}
 
-                <details style={{ marginTop: 10 }} open={!!q.image || !!q.video}>
-                  <summary style={{ ...label, cursor: 'pointer' }}>Bild/video (valfritt)</summary>
+                <details style={{ marginTop: 10 }} open={!!q.image || !!q.video || q.type === 'blur'}>
+                  <summary style={{ ...label, cursor: 'pointer' }}>{q.type === 'blur' ? 'Bilden som ska vara suddig (krävs)' : 'Bild/video (valfritt)'}</summary>
                   <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                       <label style={{ ...ghost, padding: '8px 14px', fontSize: 13, cursor: 'pointer', display: 'inline-flex' }}>
