@@ -152,6 +152,24 @@ describe('Mild Quiz', { concurrency: true }, () => {
     assert.ok((await res.json()).quizzes.length >= 33);
   });
 
+  test('databaskontrollen svarar utan lösenord och utan att visa något', async () => {
+    const res = await fetch(`${URL}/api/health`);
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { ok: true });
+  });
+
+  test('databaskontrollen misslyckas när databasen saknas eller inte svarar', async () => {
+    const code = `
+      require('./lib/store.js').check().then(() => 'ok', () => 'fel').then((r) => { console.log('SVAR' + r); process.exit(0); });`;
+    for (const REDIS_URL of ['', 'redis://127.0.0.1:1']) {
+      const env = { ...process.env, MQ_REDIS_MOCK: '', REDIS_URL };
+      const out = await new Promise((resolve, reject) => {
+        execFile(process.execPath, ['-e', code], { cwd: ROOT, env, timeout: 30000 }, (err, stdout) => (err ? reject(err) : resolve(stdout)));
+      });
+      assert.equal(out.split('SVAR')[1].trim(), 'fel');
+    }
+  });
+
   test('egna quiz valideras, sparas och raderas', async () => {
     process.env.MQ_REDIS_MOCK = '1'; // utan detta skrivs quizet till quizzes/
     const QZ = createRequire(import.meta.url)('../lib/quizzes-fs.js');
