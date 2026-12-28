@@ -45,6 +45,7 @@
     },
     {
       "text": "Vem grundade enligt myten staden Rom?",
+      "image": "/assets/quiz/varginna.jpg",
       "choices": [
         "Aeneas",
         "Romulus",
@@ -95,6 +96,7 @@
     },
     {
       "text": "Vilket folk byggde akvedukter och vägar genom hela sitt rike?",
+      "image": "/assets/quiz/pontdugard.jpg",
       "choices": [
         "Grekerna",
         "Romarna",
@@ -105,6 +107,7 @@
     },
     {
       "text": "Vilken filosof dömdes till döden i Aten och drack odört?",
+      "image": "/assets/quiz/sokrates.jpg",
       "choices": [
         "Platon",
         "Sokrates",
@@ -115,6 +118,7 @@
     },
     {
       "text": "Vad kallas den typ av romersk arena där gladiatorspelen hölls?",
+      "image": "/assets/quiz/colosseum.jpg",
       "choices": [
         "Forum",
         "Amfiteater",
@@ -141,6 +145,7 @@
     {
       "type": "truefalse",
       "text": "Pyramiderna i Giza byggdes av romarna.",
+      "image": "/assets/quiz/pyramid.jpg",
       "correct": 1
     }
   ]

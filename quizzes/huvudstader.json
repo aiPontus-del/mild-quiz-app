@@ -25,6 +25,7 @@
     },
     {
       "text": "Vad är Kanadas huvudstad?",
+      "image": "/assets/quiz/ottawa.jpg",
       "choices": [
         "Toronto",
         "Ottawa",
@@ -35,6 +36,7 @@
     },
     {
       "text": "Vad är Schweiz huvudstad?",
+      "image": "/assets/quiz/bern.jpg",
       "choices": [
         "Zürich",
         "Genève",
@@ -45,6 +47,7 @@
     },
     {
       "text": "Vad är Nya Zeelands huvudstad?",
+      "image": "/assets/quiz/wellington.jpg",
       "choices": [
         "Auckland",
         "Wellington",
@@ -65,6 +68,7 @@
     },
     {
       "text": "Vad är Marockos huvudstad?",
+      "image": "/assets/quiz/rabat.jpg",
       "choices": [
         "Casablanca",
         "Marrakech",
@@ -75,6 +79,7 @@
     },
     {
       "text": "Vad är Vietnams huvudstad?",
+      "image": "/assets/quiz/hanoi.jpg",
       "choices": [
         "Ho Chi Minh-staden",
         "Hanoi",
@@ -115,6 +120,7 @@
     },
     {
       "text": "Vad är Turkiets huvudstad?",
+      "image": "/assets/quiz/ankara.jpg",
       "choices": [
         "Istanbul",
         "Ankara",
@@ -125,6 +131,7 @@
     },
     {
       "text": "Vad är Liechtensteins huvudstad?",
+      "image": "/assets/quiz/vaduz.jpg",
       "choices": [
         "Vaduz",
         "Schaan",
@@ -145,6 +152,7 @@
     },
     {
       "text": "Vad är Bolivias säte för regeringen?",
+      "image": "/assets/quiz/lapaz.jpg",
       "choices": [
         "Sucre",
         "La Paz",

@@ -4,7 +4,8 @@
   "description": "Symboler och nationer.",
   "questions": [
     {
-      "text": "Vilket lands flagga har en röd cirkel på vit botten?",
+      "text": "Vilket lands flagga är det här?",
+      "image": "/assets/quiz/flagga-japan.svg",
       "choices": [
         "Kina",
         "Japan",
@@ -14,7 +15,8 @@
       "correct": 1
     },
     {
-      "text": "Vilket land har ett lönnlöv i sin flagga?",
+      "text": "Vilket land har den här flaggan?",
+      "image": "/assets/quiz/flagga-kanada.svg",
       "choices": [
         "USA",
         "Kanada",
@@ -44,7 +46,8 @@
       "correct": 1
     },
     {
-      "text": "Vilket land har ett cederträd i sin flagga?",
+      "text": "Ett cederträd pryder flaggan. Vilket land är det?",
+      "image": "/assets/quiz/flagga-libanon.svg",
       "choices": [
         "Libanon",
         "Israel",
@@ -65,6 +68,7 @@
     },
     {
       "text": "Vilket land kallades tidigare Burma?",
+      "image": "/assets/quiz/bagan.jpg",
       "choices": [
         "Thailand",
         "Myanmar",
@@ -94,7 +98,8 @@
       "correct": 1
     },
     {
-      "text": "Vilket lands flagga har en drake?",
+      "text": "En drake pryder flaggan. Vilket land är det?",
+      "image": "/assets/quiz/flagga-bhutan.svg",
       "choices": [
         "Bhutan",
         "Mongoliet",
@@ -115,6 +120,7 @@
     },
     {
       "text": "Vilket är världens nyaste självständiga land (2011)?",
+      "image": "/assets/quiz/flagga-sydsudan.svg",
       "choices": [
         "Kosovo",
         "Sydsudan",

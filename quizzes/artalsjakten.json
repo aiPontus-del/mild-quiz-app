@@ -14,7 +14,7 @@
     {"type":"truefalse","text":"Spelföretaget Nintendo grundades på 1800-talet.","correct":0,"timeLimit":15},
     {"type":"closest","text":"Vilket år skickades världens första sms?","answer":1992,"min":1980,"max":2010,"timeLimit":25},
     {"type":"multi","text":"Vilka av spelen kom ut på 1980-talet?","choices":["Pac-Man","Tetris","Super Mario Bros.","Sonic the Hedgehog"],"correct":[0,1,2],"timeLimit":25},
-    {"type":"map","text":"1989 föll muren. Sätt nålen i rätt stad!","area":"europe","lat":52.5163,"lon":13.3777,"place":"Berlin","timeLimit":40},
+    {"type":"map","text":"1989 föll muren. Sätt nålen i rätt stad!","image":"/assets/quiz/berlinmuren.jpg","area":"europe","lat":52.5163,"lon":13.3777,"place":"Berlin","timeLimit":40},
     {"type":"order","text":"Ordna tjänsterna efter när de lanserades, den äldsta först","choices":["Google","Facebook","Spotify","Instagram"],"facts":["1998","2004","2008","2010"],"timeLimit":40},
     {"type":"closest","text":"Vilket år slutade 50-öringen att gälla som betalning?","answer":2010,"min":1990,"max":2020,"timeLimit":25},
     {"type":"closest","text":"Vilket år visades Kalle Anka på julafton i svensk tv för första gången?","answer":1960,"min":1945,"max":1995,"timeLimit":25,"double":true}

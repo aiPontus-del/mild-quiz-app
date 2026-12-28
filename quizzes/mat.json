@@ -25,6 +25,7 @@
     },
     {
       "text": "Vad heter den japanska rätten med rå fisk på riskuddar?",
+      "image": "/assets/quiz/nigiri.jpg",
       "choices": [
         "Sashimi",
         "Nigiri",
@@ -35,6 +36,7 @@
     },
     {
       "text": "Från vilken böna görs choklad?",
+      "image": "/assets/quiz/kakaofrukt.jpg",
       "choices": [
         "Soja",
         "Kakao",
@@ -45,6 +47,7 @@
     },
     {
       "text": "Vilken ost är traditionellt smulig, blå och från England?",
+      "image": "/assets/quiz/stilton.jpg",
       "choices": [
         "Brie",
         "Stilton",
@@ -55,6 +58,7 @@
     },
     {
       "text": "Vilket land är ursprunget till rätten paella?",
+      "image": "/assets/quiz/paella.jpg",
       "choices": [
         "Italien",
         "Portugal",
