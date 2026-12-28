@@ -112,7 +112,7 @@ tappar anslutningen i lobbyn tas bort efter 60 sekunder. Under spelet ligger spe
 Om värden försvinner stängs rummet efter två minuter.
 
 Mobiler stänger ofta den gamla anslutningen *efter* att den nya har öppnats. Därför måste koden i
-`disconnect` kontrollera att det är spelarens aktuella anslutning som stängs. Ta inte bort den
+`disconnect` kontrollera att det är spelarens eller värdens aktuella anslutning som stängs. Ta inte bort den
 kontrollen.
 
 ### Poäng
@@ -164,34 +164,24 @@ Browser**, efter `mq:quizzes`. Finns den är quizen kvar, oavsett vad appen visa
 
 ## Kända problem
 
-Ordnade efter hur mycket de kan störa. De tre som är märkta med **[test]** har ett test som
-visar felet.
+Ordnade efter hur mycket de kan störa.
 
-1. **Ett quiz kan försvinna när det sparas.** Går Redis inte att nå svarar `/admin` ändå att quizet
-   är sparat, ungefär 40 sekunder senare. `lib/store.js` sväljer alla fel. Låt `saveQuiz` och
-   `removeQuiz` skicka felet vidare och visa det i `/admin`.
-2. **Värden kan tappa rummet efter en återanslutning. [test]** `disconnect` för värden saknar den
-   kontroll som spelarna har. Stängs den gamla anslutningen efter att den nya öppnats slutar
-   värden få uppdateringar, och rummet stängs efter två minuter. Jämför `room.hostSocketId` med
-   `socket.id` innan värden markeras som borta.
-3. **Spelare hänger kvar efter "Nytt spel". [test]** `host:reset` tömmer spelarlistan men lämnar
-   anslutningarna i rummet. Den som inte går med igen får ändå nästa spels frågor.
-4. **Pausa gör ingenting under nedräkning och förhandsvisning. [test]** Menyn visas, men
-   `host:pause` fungerar bara i fasen `question`.
-5. **En paus överlever inte allt.** Den sparas inte i Redis, så frågan avslutas eller fortsätter
-   efter en omstart. En spelare som återansluter under en paus ser inte att spelet är pausat.
-6. **Närmast vinner ser motsägelsefullt ut.** Den som inte var närmast får skärmen för fel svar,
+1. **Ett nytt quiz kan skriva över ett gammalt.** `id` skapas från titeln, så två quiz med samma
+   titel får samma `id` och det senaste vinner utan varning.
+2. **En paus överlever inte en omstart.** Den sparas inte i Redis, så frågan avslutas eller
+   fortsätter när servern startar om.
+3. **Närmast vinner ser motsägelsefullt ut.** Den som inte var närmast får skärmen för fel svar,
    men med poäng.
-7. **Medföljande quiz går inte att radera i `/admin`** när Redis används. De ligger i `quizzes/`
+4. **Medföljande quiz går inte att radera i `/admin`** när Redis används. De ligger i `quizzes/`
    och kommer tillbaka direkt.
-8. **Loggen visar för mycket.** `lib/store.js` skriver de två första och två sista tecknen i
+5. **Loggen visar för mycket.** `lib/store.js` skriver de två första och två sista tecknen i
    Redis-lösenordet vid uppstart. Ta bort `hint`.
-9. **Många spelare blir tungt.** Hela spelarlistan med avatarer skickas till värden vid varje
+6. **Många spelare blir tungt.** Hela spelarlistan med avatarer skickas till värden vid varje
    anslutning, och hela rummet skrivs till Redis vid varje svar. Över ungefär 50 spelare behövs
    avatarcachning och glesare skrivningar. Ta inte bort skrivningen helt, för den gör att ett spel
    kan återupptas efter en krasch.
-10. **Beroenden behöver uppdateras.** `npm audit` visar kända sårbarheter, bland annat i `ws`
-    under Socket.IO. Uppdatera i en egen pull request och testa ett helt spel efteråt.
+7. **Beroenden behöver uppdateras.** `npm audit` visar kända sårbarheter, bland annat i `ws`
+   under Socket.IO. Uppdatera i en egen pull request och testa ett helt spel efteråt.
 
 Fler idéer finns i `IDEAS.md`.
 
@@ -204,8 +194,7 @@ npm test
 Testerna startar en lokal server med låtsas-Redis och spelar riktiga omgångar på ungefär 30
 sekunder. De rör inte produktion. Stäng `npm run dev` först, eftersom båda använder `.next`.
 
-Resultatet ska vara 6 godkända, 0 underkända och 3 `todo`. De tre är kända buggar som misslyckas
-utan att fälla körningen. När du har rättat en av dem tar du bort `todo` från testet.
+Resultatet ska vara 12 godkända och 0 underkända.
 
 Testerna täcker servern, inte utseendet. Prova ändringar i gränssnittet med ett värdfönster och
 minst två spelare, varav en på en riktig mobil.
@@ -214,4 +203,4 @@ Efter en deploy: kontrollera loggen, räkna quizen i `/admin` och spela ett kort
 
 ## Bra första uppgifter
 
-Börja med problem 1 och 2. Båda kan förstöra något för användaren, och båda är små ändringar.
+Börja med problem 1. Det kan förstöra ett quiz och är en liten ändring.

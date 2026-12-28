@@ -17,6 +17,6 @@ export async function GET(request, { params }) {
 export async function DELETE(request, { params }) {
   if (!isAdminAuthed(request)) return denied();
   const res = await QZ.remove(params.id);
-  if (res.error) return NextResponse.json(res, { status: 404 });
+  if (res.error) return NextResponse.json({ error: res.error }, { status: res.unavailable ? 503 : 404 });
   return NextResponse.json(res);
 }

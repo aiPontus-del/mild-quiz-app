@@ -116,20 +116,24 @@ app.prepare().then(async () => {
 
   function startCountdown(room, nextIdx) {
     clearRoomTimer(room);
-    room.phase = 'countdown'; room.qIndex = nextIdx;
-    let n = 3;
-    io.to(room.pin).emit('game:countdown', { n });
+    room.phase = 'countdown'; room.qIndex = nextIdx; room.paused = false;
+    room.countN = 3;
+    io.to(room.pin).emit('game:countdown', { n: room.countN });
     persist(room);
+    runCountdown(room);
+  }
+  function runCountdown(room) {
     room.countdownT = setInterval(() => {
-      n -= 1;
-      if (n <= 0) { clearInterval(room.countdownT); room.countdownT = null; startPreview(room); }
-      else io.to(room.pin).emit('game:countdown', { n });
+      room.countN -= 1;
+      if (room.countN <= 0) startPreview(room);
+      else io.to(room.pin).emit('game:countdown', { n: room.countN });
     }, 800);
   }
   function startPreview(room) {
     clearRoomTimer(room);
     room.activeQ = shuffledQuestion(room.quiz.questions[room.qIndex]);
-    room.phase = 'preview';
+    room.phase = 'preview'; room.paused = false;
+    room.previewEndsAt = Date.now() + PREVIEW_MS;
     sendQuestion(room, 'game:preview', questionPublic(room.activeQ, room.qIndex, room.quiz.questions.length));
     persist(room);
     room.previewT = setTimeout(() => startQuestion(room), PREVIEW_MS);
@@ -207,21 +211,30 @@ app.prepare().then(async () => {
     persist(room);
   }
 
+  // While paused, endsAt is stale: show the time that will be left on resume.
+  const endsAtNow = (room) => (room.paused ? Date.now() + (room.pausedRemaining || 0) : room.endsAt);
+  // Sent last: the phase events above it make the client clear its paused flag.
+  function emitPaused(socket, room) {
+    if (room.paused && ['countdown', 'preview', 'question'].includes(room.phase)) socket.emit('game:paused');
+  }
   function emitCurrentToHost(socket, room) {
     socket.emit('room:players', { players: publicPlayers(room) });
     const q = currentQ(room);
-    if (room.phase === 'preview') socket.emit('game:preview', questionPublic(q, room.qIndex, room.quiz.questions.length));
-    else if (room.phase === 'question') { socket.emit('game:question', questionPublic(q, room.qIndex, room.quiz.questions.length, { endsAt: room.endsAt })); socket.emit('game:answered', answeredStats(room)); }
+    if (room.phase === 'countdown') socket.emit('game:countdown', { n: room.countN });
+    else if (room.phase === 'preview') socket.emit('game:preview', questionPublic(q, room.qIndex, room.quiz.questions.length));
+    else if (room.phase === 'question') { socket.emit('game:question', questionPublic(q, room.qIndex, room.quiz.questions.length, { endsAt: endsAtNow(room) })); socket.emit('game:answered', answeredStats(room)); }
     else if (room.phase === 'results') socket.emit('game:results', resultsSnapshot(room));
     else if (room.phase === 'winner') socket.emit('game:over', { podium: leaderboard(room).slice(0, 3) });
+    emitPaused(socket, room);
   }
   function emitCurrentToPlayer(socket, room, player) {
     const q = currentQ(room);
     const slim = (o) => { const x = Object.assign({}, o); delete x.image; delete x.video; return x; };
     if (room.phase === 'preview') socket.emit('game:preview', slim(questionPublic(q, room.qIndex, room.quiz.questions.length)));
-    else if (room.phase === 'question') { socket.emit('game:question', slim(questionPublic(q, room.qIndex, room.quiz.questions.length, { endsAt: room.endsAt }))); if (room.answers.has(player.id)) socket.emit('you:locked'); }
+    else if (room.phase === 'question') { socket.emit('game:question', slim(questionPublic(q, room.qIndex, room.quiz.questions.length, { endsAt: endsAtNow(room) }))); if (room.answers.has(player.id)) socket.emit('you:locked'); }
     else if (room.phase === 'results') { const lb = leaderboard(room); const rank = 1 + lb.filter((x) => x.score > player.score).length; socket.emit('you:result', Object.assign({ score: player.score, rank }, player.last || { correct: false, points: 0 })); }
     else if (room.phase === 'winner') socket.emit('game:over', { podium: leaderboard(room).slice(0, 3) });
+    emitPaused(socket, room);
   }
 
   function scheduleHostGrace(room) {
@@ -308,18 +321,30 @@ app.prepare().then(async () => {
     socket.on('host:reveal', () => { const room = rooms.get(socket.data.pin); if (room && room.phase === 'question') endQuestion(room); });
     socket.on('host:pause', () => {
       const room = rooms.get(socket.data.pin);
-      if (!room || room.phase !== 'question' || room.paused) return;
+      if (!room || !['countdown', 'preview', 'question'].includes(room.phase) || room.paused) return;
       room.paused = true;
-      room.pausedRemaining = Math.max(0, room.endsAt - Date.now());
-      room.pausedElapsed = Math.max(0, Date.now() - room.startedAt);
-      if (room.timer) { clearTimeout(room.timer); room.timer = null; }
+      if (room.phase === 'preview') room.pausedRemaining = Math.max(0, room.previewEndsAt - Date.now());
+      else if (room.phase === 'question') {
+        room.pausedRemaining = Math.max(0, room.endsAt - Date.now());
+        room.pausedElapsed = Math.max(0, Date.now() - room.startedAt);
+      }
+      clearRoomTimer(room);
       io.to(room.pin).emit('game:paused');
       persist(room);
     });
     socket.on('host:unpause', () => {
       const room = rooms.get(socket.data.pin);
-      if (!room || room.phase !== 'question' || !room.paused) return;
+      if (!room || !['countdown', 'preview', 'question'].includes(room.phase) || !room.paused) return;
       room.paused = false;
+      if (room.phase !== 'question') {
+        io.to(room.pin).emit('game:resumed', {});
+        if (room.phase === 'countdown') runCountdown(room);
+        else {
+          room.previewEndsAt = Date.now() + room.pausedRemaining;
+          room.previewT = setTimeout(() => startQuestion(room), room.pausedRemaining);
+        }
+        return;
+      }
       room.startedAt = Date.now() - (room.pausedElapsed || 0);
       room.endsAt = Date.now() + (room.pausedRemaining || 0);
       room.timer = setTimeout(() => endQuestion(room), room.pausedRemaining || 0);
@@ -343,8 +368,15 @@ app.prepare().then(async () => {
       if (!room) return;
       clearRoomTimer(room); room.paused = false;
       room.hostSocketId = socket.id; room.hostConnected = true;
+      for (const p of room.players.values()) if (p.removeT) clearTimeout(p.removeT);
       room.players = new Map(); room.answers = new Map(); room.qIndex = 0; room.phase = 'lobby';
       io.to(room.pin).emit('room:cleared');
+      // take the old players' connections out of the room, otherwise anyone who
+      // doesn't join again still receives the next game's questions
+      for (const sid of [...(io.sockets.adapter.rooms.get(room.pin) || [])]) {
+        const old = io.sockets.sockets.get(sid);
+        if (old && old.data.role === 'player') { old.leave(room.pin); old.data = { pin: null, role: null, playerId: null }; }
+      }
       sendPlayers(room, []);
       socket.emit('room:reset'); // straight to the host that requested it
       persist(room);
@@ -444,7 +476,8 @@ app.prepare().then(async () => {
           }
           persist(room);
         }
-      } else if (socket.data.role === 'host') {
+      } else if (socket.data.role === 'host' && room.hostSocketId === socket.id) {
+        // same guard as for players: ignore a late close of an already replaced socket
         room.hostConnected = false; room.hostSocketId = null;
         scheduleHostGrace(room);
       }

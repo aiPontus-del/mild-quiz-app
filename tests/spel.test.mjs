@@ -1,11 +1,8 @@
 // Spelar riktiga omgångar mot en lokal server via Socket.IO.
 // Kör: npm test  (ca 40 sekunder, kräver inget nätverk och ingen Redis)
-//
-// Tester märkta `todo` beskriver kända buggar. De misslyckas i dag utan att
-// fälla körningen. Ta bort `todo` när buggen är åtgärdad.
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { io } from 'socket.io-client';
@@ -166,9 +163,43 @@ describe('Mild Quiz', { concurrency: true }, () => {
     assert.equal(QZ.rawOne(id), null);
   });
 
-  // ---- kända buggar ----
+  test('quiz som inte når databasen rapporteras som fel, inte som sparat', async () => {
+    const code = `
+      const QZ = require('./lib/quizzes-fs.js');
+      (async () => {
+        const saved = await QZ.save({ title: 'Borta', questions: [{ type: 'truefalse', text: 'Ja?', correct: 0 }] });
+        const removed = await QZ.remove('borta');
+        console.log('SVAR' + JSON.stringify({ saved, removed }));
+        process.exit(0);
+      })();`;
+    const env = { ...process.env, MQ_REDIS_MOCK: '', REDIS_URL: 'redis://127.0.0.1:1' };
+    const out = await new Promise((resolve, reject) => {
+      execFile(process.execPath, ['-e', code], { cwd: ROOT, env, timeout: 30000 }, (err, stdout) => (err ? reject(err) : resolve(stdout)));
+    });
+    const { saved, removed } = JSON.parse(out.split('SVAR')[1]);
+    assert.match(saved.error, /kunde inte sparas/);
+    assert.equal(saved.ok, undefined);
+    assert.match(removed.error, /kunde inte raderas/);
+  });
 
-  test('värd som återansluter innan den gamla anslutningen stängts behåller rummet', { todo: 'disconnect saknar samma kontroll som spelarna har' }, async () => {
+  test('egna quiz finns kvar i spelet när databasen tappas', async () => {
+    const code = `
+      const store = require('./lib/store.js');
+      const QZ = require('./lib/quizzes-fs.js');
+      (async () => {
+        await QZ.save({ title: 'Eget', questions: [{ type: 'truefalse', text: 'Ja?', correct: 0 }] });
+        store.loadQuizzes = async () => { throw new Error('nere'); };
+        await QZ.refresh();
+        console.log('SVAR' + QZ.get('eget').title);
+        process.exit(0);
+      })();`;
+    const out = await new Promise((resolve, reject) => {
+      execFile(process.execPath, ['-e', code], { cwd: ROOT, env: { ...process.env, MQ_REDIS_MOCK: '1' }, timeout: 30000 }, (err, stdout) => (err ? reject(err) : resolve(stdout)));
+    });
+    assert.equal(out.split('SVAR')[1].trim(), 'Eget');
+  });
+
+  test('värd som återansluter innan den gamla anslutningen stängts behåller rummet', async () => {
     const { host, players: [player], pin, token } = await lobby(['Gäst', 'Gäst 2']);
     const again = connect();
     assert.ok((await ask(again, 'host:resume', { pin, token })).ok);
@@ -180,15 +211,38 @@ describe('Mild Quiz', { concurrency: true }, () => {
     await waitFor(again, 'game:answered', (a) => a.count === 1, 2000);
   });
 
-  test('paus fungerar även under nedräkning och förhandsvisning', { todo: 'host:pause ignoreras om fasen inte är question' }, async () => {
+  test('paus fungerar även under nedräkning och förhandsvisning', async () => {
     const { host, players: [player] } = await lobby(['Otålig']);
     host.emit('host:start');
     await waitFor(player, 'game:preview');
     host.emit('host:pause');
     await waitFor(player, 'game:paused', undefined, 1000);
+    await sleep(4000); // längre än förhandsvisningen
+    assert.ok(!player.log.some((e) => e.event === 'game:question'), 'frågan får inte starta under paus');
+    host.emit('host:unpause');
+    await waitFor(player, 'game:question', undefined, 4000);
   });
 
-  test('spelare som inte gått med igen efter "Nytt spel" får inga frågor', { todo: 'gamla anslutningar ligger kvar i rummet efter host:reset' }, async () => {
+  test('paus i nedräkningen syns för den som återansluter och går att häva', async () => {
+    const { host, players: [player], pin, token } = await lobby(['Tidig']);
+    host.emit('host:start');
+    await waitFor(player, 'game:countdown');
+    host.emit('host:pause');
+    await waitFor(player, 'game:paused', undefined, 1000);
+    const hostAgain = connect();
+    const playerAgain = connect();
+    assert.ok((await ask(hostAgain, 'host:resume', { pin, token })).ok);
+    assert.ok((await ask(playerAgain, 'player:rejoin', { pin, token: player.token })).ok);
+    await waitFor(hostAgain, 'game:countdown', undefined, 1000);
+    await waitFor(hostAgain, 'game:paused', undefined, 1000);
+    await waitFor(playerAgain, 'game:paused', undefined, 1000);
+    await sleep(3000);
+    assert.ok(!playerAgain.log.some((e) => e.event === 'game:preview'), 'nedräkningen ska stå still');
+    hostAgain.emit('host:unpause');
+    await waitFor(playerAgain, 'game:question', undefined, 8000);
+  });
+
+  test('spelare som inte gått med igen efter "Nytt spel" får inga frågor', async () => {
     const { host, players: [old], pin } = await lobby(['Gammal']);
     host.emit('host:reset');
     await waitFor(old, 'room:cleared');

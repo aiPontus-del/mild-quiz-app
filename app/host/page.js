@@ -101,7 +101,7 @@ export default function HostPage() {
     s.on('game:question', (data) => { setQ(data); setPaused(false); setAnswered({ count: 0, total: pc.current }); setPhase('question'); });
     s.on('game:answered', (a) => setAnswered(a));
     s.on('game:paused', () => setPaused(true));
-    s.on('game:resumed', (d) => { setQ((prev) => ({ ...prev, endsAt: d.endsAt })); setPaused(false); });
+    s.on('game:resumed', (d) => { if (d.endsAt) setQ((prev) => ({ ...prev, endsAt: d.endsAt })); setPaused(false); });
     s.on('game:results', (r) => { setResults(r); setPaused(false); setPhase('results'); });
     s.on('game:over', (d) => { setPodium(d.podium); setPaused(false); setPhase('winner'); Sound.win(); });
 
@@ -141,8 +141,8 @@ export default function HostPage() {
         <button onClick={toggleMute} aria-label="Ljud på/av" title="Ljud på/av" style={iconBtn}>{muted ? '🔇' : '🔊'}</button>
       </div>
       {phase === 'lobby' && <HostLobby pin={pin} joinUrl={joinUrl} qr={qr} players={players} quiz={quiz} quizzes={quizzes} onPickQuiz={pickQuiz} onStart={start} />}
-      {phase === 'countdown' && <HostCountdown n={count} />}
-      {phase === 'preview' && <HostPreview question={q} qIndex={q.qIndex} total={q.total} />}
+      {phase === 'countdown' && <HostCountdown n={count} paused={paused} />}
+      {phase === 'preview' && <HostPreview question={q} qIndex={q.qIndex} total={q.total} paused={paused} />}
       {phase === 'question' && <HostQuestion qIndex={q.qIndex} total={q.total} question={q} timeLeft={timeLeft} timeLimit={q.timeLimit} answeredCount={answered.count} playerCount={answered.total || players.length} paused={paused} />}
       {phase === 'results' && <HostResults question={resultsQuestion} distribution={results.distribution || []} leaderboard={results.leaderboard} onNext={next} isLast={results.isLast} answer={results.answer} unit={results.unit} guesses={results.guesses} />}
       {phase === 'winner' && <HostWinner podium={podium} onRestart={restart} onNewGame={resetGame} />}

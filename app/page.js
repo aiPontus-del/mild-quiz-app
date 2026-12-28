@@ -44,7 +44,7 @@ function PlayerInner() {
     s.on('game:question', (data) => { setQ(data); setPaused(false); setPhase('question'); });
     s.on('you:locked', () => setLocked(true));
     s.on('game:paused', () => setPaused(true));
-    s.on('game:resumed', (d) => { setQ((prev) => ({ ...prev, endsAt: d.endsAt })); setPaused(false); });
+    s.on('game:resumed', (d) => { if (d.endsAt) setQ((prev) => ({ ...prev, endsAt: d.endsAt })); setPaused(false); });
     s.on('you:result', (r) => { setResult(r); setPaused(false); setPhase('results'); (r.correct ? Sound.correct() : Sound.wrong()); });
     s.on('game:over', () => setPhase('over'));
     s.on('room:reset', () => { setLocked(false); setPaused(false); setPhase('waiting'); });
@@ -76,6 +76,7 @@ function PlayerInner() {
   }
 
   if (phase === 'join') return <Center><PlayerJoin onJoin={join} error={error} initialPin={initialPin} /></Center>;
+  if (paused && (phase === 'waiting' || phase === 'preview')) return <Center><PlayerWaiting name={name} avatar={avatar} title="Pausad" subtitle="Värden har pausat spelet…" /></Center>;
   if (phase === 'waiting') return <Center><PlayerWaiting name={name} avatar={avatar} /></Center>;
   if (phase === 'preview') return <Center><PlayerPreview qIndex={q.qIndex} total={q.total} double={q.double} /></Center>;
   if (phase === 'question') return <Center><PlayerAnswer qLabel={`Fråga ${q.qIndex + 1} · ${name}`} timeLeft={timeLeft} locked={locked} paused={paused} type={q.type} choiceCount={(q.choices || []).length} choices={q.choices} min={q.min} max={q.max} unit={q.unit} double={q.double} onSubmit={submit} /></Center>;

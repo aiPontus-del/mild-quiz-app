@@ -67,7 +67,12 @@ export default function AdminPage() {
 
   async function del(id, title) {
     if (!confirm(`Radera quizet "${title}"?`)) return;
-    await fetch('/api/quizzes/' + id, { method: 'DELETE', headers: hdrs(pw) });
+    setError('');
+    try {
+      const r = await fetch('/api/quizzes/' + id, { method: 'DELETE', headers: hdrs(pw) });
+      const d = await r.json();
+      if (d.error) { setError(d.error); return; }
+    } catch (e) { setError('Quizet kunde inte raderas. Servern svarar inte. Försök igen om en stund.'); return; }
     loadList();
   }
 
@@ -85,10 +90,14 @@ export default function AdminPage() {
         return out;
       }),
     };
-    const r = await fetch('/api/quizzes', { method: 'POST', headers: { 'Content-Type': 'application/json', ...hdrs(pw) }, body: JSON.stringify(payload) });
-    const d = await r.json();
-    setSaving(false);
-    if (d.error) { setError(d.error); return; }
+    try {
+      const r = await fetch('/api/quizzes', { method: 'POST', headers: { 'Content-Type': 'application/json', ...hdrs(pw) }, body: JSON.stringify(payload) });
+      const d = await r.json();
+      if (d.error) { setError(d.error); return; }
+    } catch (e) {
+      setError('Quizet kunde inte sparas. Servern svarar inte. Lämna sidan öppen och försök igen om en stund.');
+      return;
+    } finally { setSaving(false); }
     setEditing(null); loadList();
   }
 
@@ -175,6 +184,7 @@ export default function AdminPage() {
               <h1 style={{ fontSize: 26, fontWeight: 900, margin: 0 }}>Dina quiz ({list.length})</h1>
               <button style={teal} onClick={newQuiz}>+ Nytt quiz</button>
             </div>
+            {error && <div style={{ background: '#FDE7E7', color: '#C62828', borderRadius: 10, padding: '10px 14px', marginBottom: 14, fontSize: 14 }}>{error}</div>}
             <div style={{ display: 'grid', gap: 10 }}>
               {list.map((q) => (
                 <div key={q.id} style={{ background: '#fff', borderRadius: 14, padding: '14px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, border: '1px solid rgba(0,0,0,.06)' }}>
@@ -197,7 +207,7 @@ export default function AdminPage() {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
               <h1 style={{ fontSize: 24, fontWeight: 900, margin: 0 }}>{editing.id ? 'Redigera quiz' : 'Nytt quiz'}</h1>
               <div style={{ display: 'flex', gap: 8 }}>
-                <button style={ghost} onClick={() => setEditing(null)}>Avbryt</button>
+                <button style={ghost} onClick={() => { setEditing(null); setError(''); }}>Avbryt</button>
                 <button style={{ ...teal, opacity: saving ? .6 : 1 }} disabled={saving} onClick={save}>{saving ? 'Sparar…' : 'Spara quiz'}</button>
               </div>
             </div>
