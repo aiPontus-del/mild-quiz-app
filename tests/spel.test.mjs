@@ -345,4 +345,67 @@ describe('Mild Quiz', { concurrency: true }, () => {
     assert.ok((await ask(connect(), 'player:join', { pin, name: 'Ny' })).ok);
     await waitFor(host, 'room:players', (d) => d.players.some((p) => p.name === 'Ny'), 2000);
   });
+
+  test('lösenordsgissning spärras för den som gissar, inte för andra', async () => {
+    const login = (password, ip) => fetch(`${URL}/api/quizzes`, { headers: { 'x-admin-password': password, 'cf-connecting-ip': ip } });
+    for (let i = 0; i < 10; i++) assert.equal((await login('fel' + i, '192.0.2.1')).status, 401);
+    const blocked = await login(PASSWORD, '192.0.2.1');
+    assert.equal(blocked.status, 429);
+    assert.match((await blocked.json()).error, /Vänta 15 minuter/);
+    assert.equal((await login(PASSWORD, '192.0.2.2')).status, 200);
+  });
+
+  test('ett raderat quiz stoppar starten i stället för att bytas ut', async () => {
+    const { host, pin } = await lobby(['Gäst']);
+    host.emit('host:setQuiz', { quizId: 'finns-inte' });
+    const { quizzes } = await waitFor(host, 'host:quizMissing', undefined, 3000);
+    assert.ok(quizzes.length >= 33);
+    assert.ok(!host.log.some((e) => e.event === 'room:quiz'));
+    assert.ok((await ask(connect(), 'player:join', { pin, name: 'Kvar i lobbyn' })).ok);
+  });
+
+  test('selfies skickas en gång till värden och aldrig till andra spelare', async () => {
+    const { host, players: [other], pin, token } = await lobby(['Annan']);
+    const photo = 'data:image/jpeg;base64,' + 'A'.repeat(4000);
+    const s = connect();
+    const { playerId } = await ask(s, 'player:join', { pin, name: 'Selfie', avatar: photo });
+    assert.equal((await waitFor(host, 'room:photos'))[playerId], photo);
+    host.emit('host:start');
+    await waitFor(host, 'game:question');
+    host.emit('host:reveal');
+    await waitFor(host, 'game:results');
+    host.emit('host:end');
+    await waitFor(other, 'game:over');
+    assert.equal(JSON.stringify(host.log).split(photo).length - 1, 1);
+    assert.ok(!JSON.stringify(other.log).includes(photo));
+    const again = connect();
+    assert.ok((await ask(again, 'host:resume', { pin, token })).ok);
+    assert.equal((await waitFor(again, 'room:photos'))[playerId], photo, 'en omladdad värdsida får bilderna igen');
+  });
+
+  test('paus, selfies och det senaste läget finns kvar i databasen', async () => {
+    const code = `
+      const store = require('./lib/store.js');
+      const p = { id: 'a', name: 'A', avatar: 'data:image/jpeg;base64,AAAA', score: 0 };
+      const room = { pin: '123456', quiz: { id: 'x' }, phase: 'question', players: new Map([['a', p]]), answers: new Map(), paused: true, pausedRemaining: 7000 };
+      (async () => {
+        store.savePhoto(room.pin, 'a', p.avatar);
+        for (let i = 1; i <= 20; i++) { p.score = i; store.save(room); }
+        await store.save(room);
+        const [saved] = await store.loadAll();
+        store.save(room);
+        await store.remove(room.pin);
+        console.log('SVAR' + JSON.stringify({ saved, left: (await store.loadAll()).length }));
+        process.exit(0);
+      })();`;
+    const out = await new Promise((resolve, reject) => {
+      execFile(process.execPath, ['-e', code], { cwd: ROOT, env: { ...process.env, MQ_REDIS_MOCK: '1' }, timeout: 30000 }, (err, stdout) => (err ? reject(err) : resolve(stdout)));
+    });
+    const { saved, left } = JSON.parse(out.split('SVAR')[1]);
+    assert.equal(saved.paused, true);
+    assert.equal(saved.pausedRemaining, 7000);
+    assert.equal(saved.players[0].score, 20);
+    assert.equal(saved.players[0].avatar, 'data:image/jpeg;base64,AAAA');
+    assert.equal(left, 0, 'ett borttaget rum kommer inte tillbaka');
+  });
 });

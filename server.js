@@ -44,8 +44,12 @@ function isCorrect(answer, q) {
   }
   return answer === q.correct;
 }
+const isPhoto = (avatar) => !!avatar && avatar.startsWith('data:');
+// Lists never carry photos, only emojis. The host gets each photo once
+// (sendPhotos) and looks it up by player id; players don't show the others' photos.
+const smallAvatar = (p) => (isPhoto(p.avatar) ? null : p.avatar || null);
 function publicPlayers(room) {
-  return [...room.players.values()].map((p) => ({ id: p.id, name: p.name, initial: p.initial, color: p.color, avatar: p.avatar || null, score: p.score, streak: p.streak, connected: p.connected !== false }));
+  return [...room.players.values()].map((p) => ({ id: p.id, name: p.name, initial: p.initial, color: p.color, avatar: smallAvatar(p), score: p.score, streak: p.streak, connected: p.connected !== false }));
 }
 function leaderboard(room) { return publicPlayers(room).sort((a, b) => b.score - a.score); }
 function answeredStats(room) {
@@ -64,7 +68,18 @@ app.prepare().then(async () => {
   const persist = (room) => { store.save(room); };
   // Players never listen to room:players — broadcasting it to the whole room
   // re-sends every avatar to every phone on every join (O(N^2) traffic).
+  const sendPhotos = (room) => {
+    const host = io.sockets.sockets.get(room.hostSocketId);
+    if (!host) return;
+    if (!host.data.photos) host.data.photos = new Set();
+    const photos = {};
+    for (const p of room.players.values()) {
+      if (isPhoto(p.avatar) && !host.data.photos.has(p.id)) { photos[p.id] = p.avatar; host.data.photos.add(p.id); }
+    }
+    if (Object.keys(photos).length) host.emit('room:photos', photos);
+  };
   const sendPlayers = (room, list) => {
+    sendPhotos(room);
     if (room.hostSocketId) io.to(room.hostSocketId).emit('room:players', { players: list || publicPlayers(room) });
   };
   // Players never render the question image/video — only the host screen does.
@@ -101,7 +116,7 @@ app.prepare().then(async () => {
       const guesses = [];
       for (const p of room.players.values()) {
         const a = room.answers.get(p.id);
-        if (a != null) guesses.push({ id: p.id, name: p.name, initial: p.initial, color: p.color, avatar: p.avatar || null, guess: a.answer, dist: Math.abs(a.answer - q.answer), points: p.last ? p.last.points : 0 });
+        if (a != null) guesses.push({ id: p.id, name: p.name, initial: p.initial, color: p.color, avatar: smallAvatar(p), guess: a.answer, dist: Math.abs(a.answer - q.answer), points: p.last ? p.last.points : 0 });
       }
       guesses.sort((x, y) => x.dist - y.dist);
       return { qIndex: room.qIndex, type: 'closest', answer: q.answer, unit: q.unit || null, guesses, leaderboard: leaderboard(room), isLast: room.qIndex + 1 >= room.quiz.questions.length, double: q.double };
@@ -177,7 +192,7 @@ app.prepare().then(async () => {
         }
       }
       const snap = resultsSnapshot(room);
-      io.to(room.pin).emit('game:results', snap);
+      if (room.hostSocketId) io.to(room.hostSocketId).emit('game:results', snap); // players get you:result
       for (const p of room.players.values()) {
         const rank = 1 + snap.leaderboard.filter((x) => x.score > p.score).length;
         if (p.socketId) io.to(p.socketId).emit('you:result', Object.assign({ score: p.score, rank }, p.last));
@@ -199,7 +214,7 @@ app.prepare().then(async () => {
       }
     }
     const snap = resultsSnapshot(room);
-    io.to(room.pin).emit('game:results', snap);
+    if (room.hostSocketId) io.to(room.hostSocketId).emit('game:results', snap); // players get you:result
     for (const p of room.players.values()) {
       const rank = 1 + snap.leaderboard.filter((x) => x.score > p.score).length;
       if (p.socketId) io.to(p.socketId).emit('you:result', Object.assign({ score: p.score, rank }, p.last));
@@ -220,7 +235,7 @@ app.prepare().then(async () => {
     if (room.paused && ['countdown', 'preview', 'question'].includes(room.phase)) socket.emit('game:paused');
   }
   function emitCurrentToHost(socket, room) {
-    socket.emit('room:players', { players: publicPlayers(room) });
+    sendPlayers(room);
     const q = currentQ(room);
     if (room.phase === 'countdown') socket.emit('game:countdown', { n: room.countN });
     else if (room.phase === 'preview') socket.emit('game:preview', questionPublic(q, room.qIndex, room.quiz.questions.length));
@@ -253,13 +268,16 @@ app.prepare().then(async () => {
   try {
     const saved = await store.loadAll();
     for (const s of saved) {
-      const quiz = getQuiz(s.quizId);
+      // never fall back to another quiz: a deleted one can't be played on, only finished
+      const quiz = QZ.find(s.quizId) || { id: s.quizId, title: 'Raderat quiz', questions: [] };
       const players = new Map();
       (s.players || []).forEach((p) => players.set(p.id, Object.assign({}, p, { socketId: null, connected: false })));
-      const room = { pin: s.pin, hostToken: s.hostToken || null, quiz, hostSocketId: null, hostConnected: false, phase: s.phase, qIndex: s.qIndex || 0, players, answers: new Map(s.answers || []), startedAt: s.startedAt || 0, endsAt: s.endsAt || 0, activeQ: s.activeQ || null, timer: null, countdownT: null, previewT: null, hostGraceT: null };
+      const room = { pin: s.pin, hostToken: s.hostToken || null, quiz, hostSocketId: null, hostConnected: false, phase: s.phase, qIndex: s.qIndex || 0, players, answers: new Map(s.answers || []), startedAt: s.startedAt || 0, endsAt: s.endsAt || 0, activeQ: s.activeQ || null, paused: !!s.paused, pausedRemaining: s.pausedRemaining || 0, pausedElapsed: s.pausedElapsed || 0, countN: s.countN || 3, timer: null, countdownT: null, previewT: null, hostGraceT: null };
       rooms.set(room.pin, room);
       scheduleHostGrace(room);
       const now = Date.now();
+      if (['countdown', 'preview'].includes(room.phase) && !quiz.questions[room.qIndex]) { endGame(room); continue; }
+      if (room.paused && ['countdown', 'preview', 'question'].includes(room.phase)) continue; // waits for host:unpause
       if (room.phase === 'question') {
         if (room.endsAt > now + 300) room.timer = setTimeout(() => endQuestion(room), room.endsAt - now);
         else endQuestion(room);
@@ -313,6 +331,11 @@ app.prepare().then(async () => {
       emitCurrentToHost(socket, room);
     });
 
+    // The chosen quiz is gone (deleted in /admin): say so instead of starting another.
+    const quizMissing = (room) => {
+      socket.emit('host:quizMissing', { title: room.quiz.title, quizzes: quizMeta() });
+    };
+
     // the host tab stays open while quizzes are edited in another tab
     socket.on('host:quizzes', async (cb) => {
       if (!hostRoom() || typeof cb !== 'function') return;
@@ -324,18 +347,23 @@ app.prepare().then(async () => {
       const room = hostRoom();
       if (!room || room.phase !== 'lobby') return;
       await QZ.refresh();
-      room.quiz = getQuiz(quizId);
+      if (room.phase !== 'lobby') return;
+      const picked = QZ.find(quizId);
+      if (!picked) return quizMissing(room);
+      room.quiz = picked;
       io.to(room.pin).emit('room:quiz', { id: room.quiz.id, title: room.quiz.title });
       persist(room);
     });
 
     socket.on('host:start', async () => {
       const room = hostRoom();
-      if (!room || room.players.size === 0) return;
+      if (!room || room.phase !== 'lobby' || room.players.size === 0) return;
       // pull the latest saved version of the selected quiz so /admin edits take effect
       await QZ.refresh();
-      const fresh = getQuiz(room.quiz && room.quiz.id);
-      if (fresh) { room.quiz = fresh; io.to(room.pin).emit('room:quiz', { id: fresh.id, title: fresh.title }); }
+      if (room.phase !== 'lobby') return;
+      const fresh = QZ.find(room.quiz.id);
+      if (!fresh) return quizMissing(room);
+      room.quiz = fresh; io.to(room.pin).emit('room:quiz', { id: fresh.id, title: fresh.title });
       // cancel pending lobby removals so nobody disappears once the game is running
       for (const p of room.players.values()) {
         if (p.removeT) { clearTimeout(p.removeT); p.removeT = null; }
@@ -368,6 +396,7 @@ app.prepare().then(async () => {
           room.previewEndsAt = Date.now() + room.pausedRemaining;
           room.previewT = setTimeout(() => startQuestion(room), room.pausedRemaining);
         }
+        persist(room);
         return;
       }
       room.startedAt = Date.now() - (room.pausedElapsed || 0);
@@ -393,6 +422,7 @@ app.prepare().then(async () => {
       if (!room) return;
       clearRoomTimer(room); room.paused = false;
       for (const p of room.players.values()) if (p.removeT) clearTimeout(p.removeT);
+      store.removePhotos(room.pin);
       room.players = new Map(); room.answers = new Map(); room.qIndex = 0; room.phase = 'lobby';
       io.to(room.pin).emit('room:cleared');
       // take the old players' connections out of the room, otherwise anyone who
@@ -433,6 +463,7 @@ app.prepare().then(async () => {
       room.players.set(id, { id, name: clean, initial: clean[0].toUpperCase(), color: colorFor(clean), avatar: av, score: 0, streak: 0, token, socketId: socket.id, connected: true });
       socket.join(room.pin); socket.data.pin = room.pin; socket.data.role = 'player'; socket.data.playerId = id;
       persist(room);
+      if (isPhoto(av)) store.savePhoto(room.pin, id, av);
       cb && cb({ ok: true, playerId: id, token, name: clean, avatar: av });
       sendPlayers(room);
     });
@@ -492,7 +523,7 @@ app.prepare().then(async () => {
           if (room.phase === 'lobby') {
             player.removeT = setTimeout(() => {
               // re-check the phase when the timer FIRES, not just when it was armed
-              if (!player.connected && room.phase === 'lobby') { room.players.delete(player.id); sendPlayers(room); persist(room); }
+              if (!player.connected && room.phase === 'lobby') { room.players.delete(player.id); store.removePhoto(room.pin, player.id); sendPlayers(room); persist(room); }
             }, PLAYER_GRACE_MS);
           }
           sendPlayers(room);
@@ -515,5 +546,6 @@ app.prepare().then(async () => {
     });
   });
 
+  if (!dev && !process.env.ADMIN_PASSWORD) console.warn('[admin] ADMIN_PASSWORD saknas: /admin är låst tills den är satt');
   httpServer.listen(port, () => console.log(`> Mild Quiz on http://localhost:${port} [storage: ${store.label}]`));
 });

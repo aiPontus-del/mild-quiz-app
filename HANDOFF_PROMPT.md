@@ -50,7 +50,7 @@ skriptet sätter `NODE_ENV` med Unix-syntax. `npm run dev` fungerar överallt.
 | Namn | Vad den gör | Om den saknas |
 |---|---|---|
 | `REDIS_URL` | Sparar egna quiz och pågående spel i Upstash | Allt hamnar i minnet och på Renders tillfälliga disk och försvinner vid omstart |
-| `ADMIN_PASSWORD` | Lösenord till `/admin` och `/api/quizzes` | Vem som helst kan läsa facit och ändra quiz |
+| `ADMIN_PASSWORD` | Lösenord till `/admin` och `/api/quizzes` | `/admin` är låst i produktion och öppen lokalt |
 | `PORT` | Sätts automatiskt av Render | 3000 |
 | `MQ_REDIS_MOCK` | `1` ger en låtsas-Redis i minnet, används av testerna | Används inte |
 
@@ -99,12 +99,13 @@ ska rättas.
 |---|---|
 | Värd till server | `host:create`, `host:resume`, `host:quizzes`, `host:setQuiz`, `host:start`, `host:reveal`, `host:next`, `host:pause`, `host:unpause`, `host:skip`, `host:end`, `host:restart`, `host:reset` |
 | Spelare till server | `player:join`, `player:rejoin`, `player:answer` |
-| Server till alla i rummet | `room:quiz`, `room:reset`, `room:cleared`, `game:countdown`, `game:preview`, `game:question`, `game:paused`, `game:resumed`, `game:results`, `game:over`, `host:left` |
-| Server till bara värden | `host:moved`, `host:available`, `room:players`, `game:answered` |
+| Server till alla i rummet | `room:quiz`, `room:reset`, `room:cleared`, `game:countdown`, `game:preview`, `game:question`, `game:paused`, `game:resumed`, `game:over`, `host:left` |
+| Server till bara värden | `host:moved`, `host:available`, `host:quizMissing`, `room:photos`, `game:results`, `room:players`, `game:answered` |
 | Server till en spelare | `you:locked`, `you:result` |
 
 Spelare får frågan utan bild och video, och `room:players` går bara till värden. Det är medvetet:
-annars skickas alla avatarer och bilder till varje mobil.
+annars skickas alla avatarer och bilder till varje mobil. Selfies skickas en gång per spelare till
+värden (`room:photos`) och ligger i Redis i `mq:photos:<pin>`, aldrig i själva rummet.
 
 ### Återanslutning
 
@@ -181,20 +182,12 @@ schemalagda körningar när repot varit orört i 60 dagar. Slå då på den igen
 
 Ordnade efter hur mycket de kan störa.
 
-1. **En paus överlever inte en omstart.** Den sparas inte i Redis, så frågan avslutas eller
-   fortsätter när servern startar om.
-2. **Närmast vinner ser motsägelsefullt ut.** Den som inte var närmast får skärmen för fel svar,
+1. **Närmast vinner ser motsägelsefullt ut.** Den som inte var närmast får skärmen för fel svar,
    men med poäng.
-3. **Medföljande quiz går inte att radera i `/admin`** när Redis används. De ligger i `quizzes/`
+2. **Medföljande quiz går inte att radera i `/admin`** när Redis används. De ligger i `quizzes/`
    och kommer tillbaka direkt.
-4. **Loggen visar för mycket.** `lib/store.js` skriver de två första och två sista tecknen i
-   Redis-lösenordet vid uppstart. Ta bort `hint`.
-5. **Många spelare blir tungt.** Hela spelarlistan med avatarer skickas till värden vid varje
-   anslutning, och hela rummet skrivs till Redis vid varje svar. Över ungefär 50 spelare behövs
-   avatarcachning och glesare skrivningar. Ta inte bort skrivningen helt, för den gör att ett spel
-   kan återupptas efter en krasch.
-6. **Beroenden behöver uppdateras.** `npm audit` visar kända sårbarheter, bland annat i `ws`
-   under Socket.IO. Uppdatera i en egen pull request och testa ett helt spel efteråt.
+3. **Next.js 14 får inga fler säkerhetsrättningar.** `npm audit` visar kända sårbarheter. Byt
+   huvudversion i en egen pull request och testa ett helt spel efteråt.
 
 Fler idéer finns i `IDEAS.md`.
 
@@ -207,7 +200,7 @@ npm test
 Testerna startar en lokal server med låtsas-Redis och spelar riktiga omgångar på ungefär 30
 sekunder. De rör inte produktion. Stäng `npm run dev` först, eftersom båda använder `.next`.
 
-Resultatet ska vara 18 godkända och 0 underkända.
+Resultatet ska vara 22 godkända och 0 underkända.
 
 Testerna täcker servern, inte utseendet. Prova ändringar i gränssnittet med ett värdfönster och
 minst två spelare, varav en på en riktig mobil.

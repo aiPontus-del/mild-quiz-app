@@ -41,7 +41,7 @@ function OptionTile({ i, text, type }) {
   );
 }
 
-export function HostLobby({ pin, joinUrl, players, quiz, quizzes, onPickQuiz, onStart, qr }) {
+export function HostLobby({ pin, joinUrl, players, quiz, quizzes, notice, onPickQuiz, onStart, qr }) {
   return (
     <Card>
       <div style={{ padding: '34px 38px 38px' }}>
@@ -59,10 +59,13 @@ export function HostLobby({ pin, joinUrl, players, quiz, quizzes, onPickQuiz, on
           <span className="mono" style={{ fontSize: 11, color: '#9A988E', textTransform: 'uppercase', letterSpacing: '.14em' }}>Quiz:</span>
           <select value={quiz.id} onChange={(e) => onPickQuiz(e.target.value)}
             style={{ fontFamily: 'inherit', fontWeight: 700, fontSize: 15, padding: '8px 12px', borderRadius: 12, border: '1px solid rgba(0,0,0,.12)', background: '#fff', cursor: 'pointer' }}>
+            {!quiz.id && <option value="">Välj quiz…</option>}
             {quizzes.map((q) => <option key={q.id} value={q.id}>{q.title} · {q.count ?? (q.questions && q.questions.length)} frågor</option>)}
           </select>
           <a href="/admin" target="mild-admin" style={{ marginLeft: 'auto', fontFamily: "'JetBrains Mono',monospace", fontSize: 11, letterSpacing: '.1em', textTransform: 'uppercase', color: '#00A58F', textDecoration: 'none' }}>✎ Skapa / redigera quiz</a>
         </div>
+
+        {notice && <div role="alert" style={{ background: '#FDE7E7', color: '#C62828', borderRadius: 14, padding: '14px 18px', marginBottom: 18, fontSize: 18, fontWeight: 700 }}>{notice}</div>}
 
         <div style={{ display: 'grid', gridTemplateColumns: '360px 1fr', gap: 22 }}>
           <div style={{ background: 'linear-gradient(158deg,#00C9AC,#00997F)', borderRadius: 24, padding: 30, color: '#fff', display: 'flex', flexDirection: 'column', gap: 22 }}>
@@ -93,7 +96,7 @@ export function HostLobby({ pin, joinUrl, players, quiz, quizzes, onPickQuiz, on
           </div>
         </div>
 
-        <button onClick={onStart} disabled={players.length === 0} style={{ ...accentBtn, marginTop: 22, opacity: players.length === 0 ? .5 : 1, animation: players.length > 0 ? 'qzBreathe 2.6s ease-in-out infinite' : 'none' }}>
+        <button onClick={onStart} disabled={players.length === 0 || !quiz.id} style={{ ...accentBtn, marginTop: 22, opacity: players.length === 0 || !quiz.id ? .5 : 1, animation: players.length > 0 ? 'qzBreathe 2.6s ease-in-out infinite' : 'none' }}>
           Starta spelet →
         </button>
       </div>
