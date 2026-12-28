@@ -7,7 +7,7 @@ import { BRAND, C, DISPLAY } from '@/lib/brand';
 
 const big = { fontFamily: DISPLAY, fontWeight: 400, margin: 0 };
 const button = { ...big, border: 'none', cursor: 'pointer', background: C.mustard, color: C.ink, borderRadius: u(18), boxShadow: `0 ${u(8)} 0 ${C.mustardDark}`, whiteSpace: 'nowrap' };
-const quiet = { border: `2px solid ${C.cream}`, background: C.ground, color: C.cream, borderRadius: 999, padding: `${u(7)} ${u(16)}`, fontSize: u(17), fontWeight: 700, cursor: 'pointer', textDecoration: 'none', whiteSpace: 'nowrap', lineHeight: 1.2 };
+const quiet = { border: `2px solid ${C.cream}`, background: C.ground, color: C.cream, borderRadius: 999, padding: `${u(7)} ${u(16)}`, fontSize: `max(13px, ${u(17)})`, fontWeight: 700, cursor: 'pointer', textDecoration: 'none', whiteSpace: 'nowrap', lineHeight: 1.2 };
 const card = { background: C.cream, color: C.ink };
 // Long texts get smaller letters: sizes for up to the given number of characters.
 // width is the room for the text, so that the longest word fits on one row.
@@ -20,14 +20,14 @@ const fit = (text, sizes, width) => {
 
 // Everything between the row with the name and the lower edge
 function Stage({ children, style }) {
-  return <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: `${u(76)} ${u(48)} ${u(36)}`, position: 'relative', ...style }}>{children}</div>;
+  return <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: `${u(76)} var(--side) ${u(36)}`, position: 'relative', ...style }}>{children}</div>;
 }
-function Band({ children, style }) {
-  return <div style={{ background: C.maroon, padding: `${u(14)} ${u(48)}`, display: 'flex', alignItems: 'center', gap: u(32), position: 'relative', ...style }}>{children}</div>;
+function Band({ children, style, className = '' }) {
+  return <div className={`qz-band ${className}`} style={{ background: C.maroon, padding: `${u(14)} var(--side)`, display: 'flex', alignItems: 'center', gap: u(32), ...style }}>{children}</div>;
 }
 // The question in a frame like an old TV
 function Screen({ children, style }) {
-  return <div style={{ ...card, border: `${u(14)} solid ${C.mustard}`, borderRadius: u(52), padding: `${u(26)} ${u(36)}`, display: 'flex', flexDirection: 'column', gap: u(16), minWidth: 0, ...style }}>{children}</div>;
+  return <div style={{ ...card, border: `${u(14)} solid ${C.mustard}`, borderRadius: u(52), padding: `${u(26)} calc(var(--side) * .75)`, display: 'flex', flexDirection: 'column', gap: u(16), minWidth: 0, ...style }}>{children}</div>;
 }
 const Paused = () => <span role="status" style={{ background: C.red, color: '#fff', borderRadius: 999, padding: '.35em .8em', fontSize: u(18), fontWeight: 800 }}>Pausad</span>;
 
@@ -138,14 +138,14 @@ export function HostLobby({ pin, joinUrl, players, quiz, quizzes, notice, onPick
   const s = n <= 8 ? 30 : n <= 16 ? 24 : n <= 28 ? 18 : 15;
   return (
     <>
-      <div style={{ flex: 1, position: 'relative', overflow: 'hidden', display: 'flex', minHeight: u(470) }}>
-        <Arch r={460} step={45} unit={u} style={{ right: u(-290), bottom: u(-460) }} />
-        <div style={{ position: 'relative', flex: 1, padding: `${u(34)} 0 ${u(24)} ${u(48)}`, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'space-between', gap: u(16) }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: u(18), alignItems: 'flex-start' }}>
-            <h1 style={{ ...big, fontSize: u(64), lineHeight: 1 }}>{BRAND.name}</h1>
-            <div style={{ display: 'flex', gap: u(12), alignItems: 'center' }}>
+      <div className="qz-lobby" style={{ minHeight: u(470) }}>
+        <Arch r={460} step={45} unit={u} />
+        <div style={{ position: 'relative', flex: 1, padding: `${u(34)} 0 ${u(24)} var(--side)`, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'space-between', gap: u(16) }}>
+          <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: u(18), alignItems: 'flex-start' }}>
+            <h1 className="qz-title" style={{ ...big, lineHeight: 1 }}>{BRAND.name}</h1>
+            <div style={{ width: '100%', display: 'flex', gap: u(12), alignItems: 'center', paddingRight: 'var(--side)' }}>
               <select aria-label="Välj quiz" value={quiz.id} onChange={(e) => onPickQuiz(e.target.value)}
-                style={{ ...card, fontFamily: 'inherit', fontWeight: 800, fontSize: u(22), padding: `${u(8)} ${u(12)}`, borderRadius: u(12), border: 'none', cursor: 'pointer', width: u(430) }}>
+                style={{ ...card, fontFamily: 'inherit', fontWeight: 800, fontSize: `max(16px, ${u(22)})`, padding: `${u(8)} ${u(12)}`, borderRadius: u(12), border: 'none', cursor: 'pointer', width: u(430), minWidth: 0 }}>
                 {!quiz.id && <option value="">Välj quiz…</option>}
                 {quizzes.map((q) => <option key={q.id} value={q.id}>{q.title}, {q.count ?? (q.questions && q.questions.length)} frågor</option>)}
               </select>
@@ -155,18 +155,18 @@ export function HostLobby({ pin, joinUrl, players, quiz, quizzes, notice, onPick
           {notice && <div role="alert" style={{ background: C.red, color: '#fff', borderRadius: u(14), padding: `${u(10)} ${u(18)}`, fontSize: u(22), fontWeight: 700 }}>{notice}</div>}
           <div style={{ display: 'flex', flexDirection: 'column', gap: u(14), alignItems: 'flex-start' }}>
             <h2 style={{ margin: 0, fontSize: u(32), lineHeight: 1.1, fontWeight: 800 }}>Skriv koden i mobilen</h2>
-            <Flips text={`${pin.slice(0, 3)} ${pin.slice(3)}`} label={`Kod ${pin}`} w={90} unit={u} />
+            <Flips text={`${pin.slice(0, 3)} ${pin.slice(3)}`} label={`Kod ${pin}`} w={90} unit={(n) => `calc(var(--pin) * ${n})`} />
             <CopyLinkButton pin={pin} />
           </div>
         </div>
-        <div style={{ position: 'relative', alignSelf: 'flex-end', width: u(320), marginRight: u(10), paddingBottom: u(18), display: 'flex', flexDirection: 'column', alignItems: 'center', gap: u(12) }}>
+        <div className="qz-qr" style={{ position: 'relative', width: u(320), paddingBottom: u(18), display: 'flex', flexDirection: 'column', alignItems: 'center', gap: u(12) }}>
           <div style={{ background: '#fff', borderRadius: u(20), padding: u(10), width: u(222), height: u(222) }}>
             {qr && <img src={qr} alt="QR-kod för att gå med" style={{ width: '100%', height: '100%', display: 'block', imageRendering: 'pixelated' }} />}
           </div>
           <div style={{ fontSize: fit(joinUrl, [[24, 22], [34, 19], [999, 16]]), fontWeight: 800, textAlign: 'center', lineHeight: 1.25, overflowWrap: 'anywhere' }}>Skanna eller gå till<br />{joinUrl}</div>
         </div>
       </div>
-      <Band style={{ borderTop: `${u(14)} solid ${C.mustard}`, minHeight: u(226) }}>
+      <Band className="qz-panel" style={{ borderTop: `${u(14)} solid ${C.mustard}`, minHeight: u(226) }}>
         <div style={{ ...big, fontSize: u(38), lineHeight: 1.1, whiteSpace: 'nowrap' }}>{n} i<br />panelen</div>
         <div className="qz-scroll" style={{ flex: 1, display: 'flex', flexWrap: 'wrap', gap: u(s / 2.6), maxHeight: u(200), alignContent: 'safe center', padding: u(4) }}>
           {n === 0 && <span style={{ fontSize: u(26), fontWeight: 600 }}>Väntar på att spelare ansluter…</span>}
@@ -253,8 +253,8 @@ export function HostQuestion({ qIndex, total, question, timeLeft, timeLimit, ans
   const end = (v) => <span>{v}{unit ? ` ${unit}` : ''}</span>;
   return (
     <Stage>
-      <div style={{ flex: 1, display: 'grid', gridTemplateColumns: 'minmax(0,640fr) minmax(0,508fr)', gap: u(36) }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: u(20), minWidth: 0 }}>
+      <div className="qz-cols" style={{ gridTemplateColumns: 'minmax(0,640fr) minmax(0,508fr)', gap: u(36) }}>
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: u(20), minWidth: 0 }}>
           <Screen style={{ flex: 1 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: u(10), fontSize: u(24), fontWeight: 800 }}>
               <span>Fråga {qIndex + 1} av {total}</span>
@@ -338,11 +338,11 @@ export function HostResults({ question, distribution, leaderboard, onNext, isLas
           <h1 style={{ ...big, fontSize: fit(question.text, [[50, 38], [90, 30], [999, 25]]), lineHeight: 1.16 }}>{question.text}</h1>
           {question.double && <DoubleBadge size={u(20)} />}
         </div>
-        <div style={{ flex: 1, display: 'grid', gridTemplateColumns: `minmax(0,1fr) ${u(380)}`, gap: u(32), alignItems: 'start' }}>
+        <div className="qz-cols qz-top" style={{ gridTemplateColumns: `minmax(0,1fr) ${u(380)}`, gap: u(32) }}>
           {question.type === 'map' ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: u(12), minWidth: 0 }}>
               <MapResults area={question.area} answer={answer} place={question.place} guesses={list} />
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: u(10) }}>
+              <div className="qz-near" style={{ gap: u(10) }}>
                 {list.slice(0, 3).map((g, i) => (
                   <GuessRow key={g.id} g={g} first={i === 0}>
                     <div style={{ minWidth: 0, fontSize: u(20), lineHeight: 1.2 }}>
@@ -389,7 +389,7 @@ export function HostResults({ question, distribution, leaderboard, onNext, isLas
           </div>
         </div>
       </Stage>
-      <Band style={{ justifyContent: 'flex-end', paddingBottom: u(20) }}>
+      <Band className="qz-next" style={{ justifyContent: 'flex-end', paddingBottom: u(20) }}>
         <button onClick={onNext} style={{ ...button, fontSize: u(28), padding: `${u(11)} ${u(30)}` }}>{isLast ? 'Visa vinnaren' : 'Nästa fråga'}</button>
       </Band>
     </>
@@ -406,13 +406,13 @@ export function HostWinner({ podium, onRestart, onNewGame }) {
   const name = first ? first.name : '';
   return (
     <>
-      <div style={{ flex: 1, position: 'relative', overflow: 'hidden', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'space-between', paddingTop: u(150), gap: u(16) }}>
-        <Arch r={820} step={80} unit={u} style={{ left: '50%', bottom: u(-860), transform: 'translateX(-50%)' }} />
+      <div style={{ flex: 1, position: 'relative', overflow: 'hidden', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'space-between', paddingTop: 'var(--win-top)', gap: u(16) }}>
+        <Arch r={820} step={80} unit={u} style={{ left: '50%', bottom: 'var(--win)', transform: 'translateX(-50%)' }} />
         {Array.from({ length: 14 }).map((_, i) => (
           <span key={i} aria-hidden="true" style={{ position: 'absolute', top: -20, left: `${(i * 7) % 100}%`, width: u(12), height: u(20), background: SHAPES[i % 4].color, animation: `qzConfetti ${2 + (i % 5) * .4}s linear ${i * .15}s infinite` }} />
         ))}
         <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: u(16) }}>
-          <h1 style={{ ...big, fontSize: fit(name, [[8, 54], [12, 42], [999, 28]]), lineHeight: 1.1, whiteSpace: 'nowrap', animation: 'qzPop .5s ease .95s both' }}>{first ? `${name} tog det!` : 'Spelet är slut'}</h1>
+          <h1 style={{ ...big, fontSize: fit(name, [[8, 54], [12, 42], [999, 28]]), lineHeight: 1.1, textAlign: 'center', maxWidth: '96vw', animation: 'qzPop .5s ease .95s both' }}>{first ? `${name} tog det!` : 'Spelet är slut'}</h1>
           {first && (
             <div style={{ borderRadius: '50%', border: `${u(10)} solid ${C.cream}`, animation: 'qzPop .5s ease .8s both' }}>
               <Avatar avatar={first.avatar} initial={first.initial} color={first.color} size={u(140)} />
@@ -423,15 +423,15 @@ export function HostWinner({ podium, onRestart, onNewGame }) {
           {[1, 0, 2].filter((i) => podium[i]).map((i) => {
             const p = podium[i], s = place[i];
             return (
-              <div key={p.id} style={{ width: u(300), height: u(s.h), background: s.bg, color: s.fg, borderRadius: `${u(18)} ${u(18)} 0 0`, padding: `${u(18)} ${u(12)} 0`, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: u(12), animation: 'qzRise .5s ease both', animationDelay: `${(2 - i) * 250}ms` }}>
-                <span style={{ ...big, ...oneLine, maxWidth: '100%', fontSize: fit(p.name, [[8, 36], [12, 28], [999, 21]]), lineHeight: 1.2 }}>{i + 1}. {p.name}</span>
+              <div key={p.id} className="qz-step" style={{ width: u(300), height: u(s.h), background: s.bg, color: s.fg, borderRadius: `${u(18)} ${u(18)} 0 0`, padding: `${u(18)} ${u(12)} 0`, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: u(12), animation: 'qzRise .5s ease both', animationDelay: `${(2 - i) * 250}ms` }}>
+                <span style={{ ...big, ...oneLine, maxWidth: '100%', fontSize: `max(12px, ${fit(p.name, [[8, 36], [12, 28], [999, 21]])})`, lineHeight: 1.2 }}>{i + 1}. {p.name}</span>
                 <Flips text={p.score.toLocaleString('sv-SE')} label={`${p.score} poäng`} w={42} unit={u} />
               </div>
             );
           })}
         </div>
       </div>
-      <Band style={{ gap: u(14), paddingBottom: u(24) }}>
+      <Band className="qz-end" style={{ gap: u(14), paddingBottom: u(24) }}>
         <span style={{ ...big, fontSize: u(30), marginRight: 'auto' }}>{BRAND.name}</span>
         <button onClick={onNewGame} style={{ ...quiet, background: 'transparent', fontSize: u(22), padding: `${u(13)} ${u(24)}` }}>Nytt spel med nya spelare</button>
         <button onClick={onRestart} style={{ ...button, fontSize: u(28), padding: `${u(14)} ${u(30)}` }}>Spela igen</button>

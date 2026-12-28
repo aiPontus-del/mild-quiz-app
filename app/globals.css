@@ -24,10 +24,33 @@ input{font-family:inherit}
 
 /* Host view: drawn for 1280 x 720 and scaled to the screen. One --u is one pixel in the drawing. */
 .qz-host{--u:max(.62px,min(calc(100vw / 1280),calc(100vh / 720)));min-height:100vh;display:flex;flex-direction:column;position:relative;overflow:hidden}
-.qz-turn{display:none}
-/* A phone held upright has no room for it */
+.qz-host{--side:calc(var(--u) * 48);--pin:var(--u);--win:calc(var(--u) * -860);--win-top:calc(var(--u) * 150)}
+.qz-tools{position:fixed}
+.qz-band{position:relative}
+.qz-title{font-size:calc(var(--u) * 64)}
+.qz-lobby{flex:1;position:relative;overflow:hidden;display:flex}
+.qz-lobby .qz-arch{right:calc(var(--u) * -290);bottom:calc(var(--u) * -460)}
+.qz-qr{align-self:flex-end;margin-right:calc(var(--u) * 10)}
+.qz-cols{flex:1;display:grid}
+.qz-top{align-items:start}
+.qz-near{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+/* A phone held upright: the drawing is 640 wide and everything is in one column */
 @media (orientation:portrait) and (max-width:600px){
-  .qz-turn{display:flex;position:fixed;inset:0;z-index:40;background:var(--ground);flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:30px;text-align:center}
+  .qz-host{--u:calc(100vw / 640);--side:calc(var(--u) * 24);--pin:calc(var(--u) * .95);--win:calc(var(--u) * -560);--win-top:calc(var(--u) * 240);min-height:100dvh;overflow:clip}
+  .qz-tools{position:absolute}
+  .qz-title{font-size:calc(var(--u) * 42)}
+  .qz-lobby{flex-direction:column}
+  .qz-lobby .qz-arch{right:auto;left:50%;bottom:calc(var(--u) * -420);transform:translateX(-50%)}
+  .qz-qr{align-self:center;margin-right:0}
+  .qz-panel{flex-wrap:wrap;gap:calc(var(--u) * 14)!important;justify-content:space-between}
+  .qz-panel .qz-scroll{order:1;flex:0 0 100%!important}
+  .qz-cols{display:flex;flex-direction:column}
+  .qz-top{align-items:stretch}
+  .qz-near{grid-template-columns:1fr}
+  .qz-next{position:sticky;bottom:0;z-index:10}
+  .qz-step{--u:calc(100vw / 640 * .67)}
+  .qz-end{flex-wrap:wrap;justify-content:center}
+  .qz-end>span{display:none}
 }
 .qz-scroll{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#EFA81C transparent}
 
