@@ -36,6 +36,8 @@ export default function HostPage() {
   const [quizzes, setQuizzes] = useState([]);
   const [quiz, setQuiz] = useState({ id: '', title: '' });
   const [players, setPlayers] = useState([]);
+  const [photos, setPhotos] = useState({}); // player id -> selfie, sent once per player
+  const [notice, setNotice] = useState('');
   const [phase, setPhase] = useState('lobby');
   const [count, setCount] = useState(3);
   const [q, setQ] = useState({ qIndex: 0, total: 0, text: '', choices: [], type: 'single', timeLimit: 20, endsAt: 0, image: null, video: null, double: false });
@@ -116,7 +118,12 @@ export default function HostPage() {
     s.on('host:moved', () => setMovedTo(true));
     s.on('host:available', () => resume(true));
     s.on('room:players', (d) => setPlayers(d.players));
-    s.on('room:quiz', (qz) => setQuiz(qz));
+    s.on('room:photos', (d) => setPhotos((prev) => ({ ...prev, ...d })));
+    s.on('host:quizMissing', (d) => {
+      setQuizzes(d.quizzes); setQuiz({ id: '', title: '' });
+      setNotice(`Quizet "${d.title}" finns inte längre. Välj ett annat.`);
+    });
+    s.on('room:quiz', (qz) => { setQuiz(qz); setNotice(''); });
     s.on('room:reset', () => { setPaused(false); setPhase('lobby'); });
     s.on('game:countdown', (d) => { setCount(d.n); setPaused(false); setPhase('countdown'); Sound.tick(); });
     s.on('game:preview', (data) => { setQ(data); setPaused(false); setPhase('preview'); Sound.go(); });
@@ -127,7 +134,7 @@ export default function HostPage() {
     s.on('game:results', (r) => { setResults(r); setPaused(false); setPhase('results'); });
     s.on('game:over', (d) => { setPodium(d.podium); setPaused(false); setPhase('winner'); Sound.win(); });
 
-    return () => { clearInterval(keepAlive); document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('pointerdown', startOnce); document.removeEventListener('fullscreenchange', onFs); s.off('connect', onConnect); ['host:moved', 'host:available', 'room:players', 'room:quiz', 'room:reset', 'game:countdown', 'game:preview', 'game:question', 'game:answered', 'game:paused', 'game:resumed', 'game:results', 'game:over'].forEach((e) => s.off(e)); };
+    return () => { clearInterval(keepAlive); document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('pointerdown', startOnce); document.removeEventListener('fullscreenchange', onFs); s.off('connect', onConnect); ['host:moved', 'host:available', 'room:photos', 'host:quizMissing', 'room:players', 'room:quiz', 'room:reset', 'game:countdown', 'game:preview', 'game:question', 'game:answered', 'game:paused', 'game:resumed', 'game:results', 'game:over'].forEach((e) => s.off(e)); };
   }, []);
 
   useEffect(() => {
@@ -138,6 +145,7 @@ export default function HostPage() {
     return () => clearInterval(tick.current);
   }, [phase, q.endsAt, paused]);
 
+  const withPhotos = (list) => (list || []).map((p) => (photos[p.id] ? { ...p, avatar: photos[p.id] } : p));
   const s = () => getSocket();
   const pickQuiz = (id) => s().emit('host:setQuiz', { quizId: id });
   const start = () => s().emit('host:start');
@@ -172,12 +180,12 @@ export default function HostPage() {
         <button onClick={toggleFs} aria-label="Helskärm" title="Helskärm" style={iconBtn}>{isFs ? '🡼' : '⛶'}</button>
         <button onClick={toggleMute} aria-label="Ljud på/av" title="Ljud på/av" style={iconBtn}>{muted ? '🔇' : '🔊'}</button>
       </div>
-      {phase === 'lobby' && <HostLobby pin={pin} joinUrl={joinUrl} qr={qr} players={players} quiz={quiz} quizzes={quizzes} onPickQuiz={pickQuiz} onStart={start} />}
+      {phase === 'lobby' && <HostLobby pin={pin} joinUrl={joinUrl} qr={qr} players={withPhotos(players)} notice={notice} quiz={quiz} quizzes={quizzes} onPickQuiz={pickQuiz} onStart={start} />}
       {phase === 'countdown' && <HostCountdown n={count} paused={paused} />}
       {phase === 'preview' && <HostPreview question={q} qIndex={q.qIndex} total={q.total} paused={paused} />}
       {phase === 'question' && <HostQuestion qIndex={q.qIndex} total={q.total} question={q} timeLeft={timeLeft} timeLimit={q.timeLimit} answeredCount={answered.count} playerCount={answered.total || players.length} paused={paused} />}
-      {phase === 'results' && <HostResults question={resultsQuestion} distribution={results.distribution || []} leaderboard={results.leaderboard} onNext={next} isLast={results.isLast} answer={results.answer} unit={results.unit} guesses={results.guesses} />}
-      {phase === 'winner' && <HostWinner podium={podium} onRestart={restart} onNewGame={resetGame} />}
+      {phase === 'results' && <HostResults question={resultsQuestion} distribution={results.distribution || []} leaderboard={withPhotos(results.leaderboard)} onNext={next} isLast={results.isLast} answer={results.answer} unit={results.unit} guesses={withPhotos(results.guesses)} />}
+      {phase === 'winner' && <HostWinner podium={withPhotos(podium)} onRestart={restart} onNewGame={resetGame} />}
     </main>
   );
 }

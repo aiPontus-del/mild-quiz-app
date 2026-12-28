@@ -61,8 +61,8 @@ välja frågetyp (ett rätt, sant/falskt, flera rätta), markera rätt svar, sä
 dubbla poäng och valfri bild/video. Ändringarna sparas som JSON-filer i `quizzes/` och
 dyker upp direkt i värdens quizlista.
 
-> Obs: sätt miljövariabeln `ADMIN_PASSWORD` innan du delar appen publikt. Utan den är
-> `/admin` och quiz-API:t öppna för alla.
+> Obs: sätt miljövariabeln `ADMIN_PASSWORD` när du kör appen på en server. Utan den är
+> `/admin` låst i produktion och öppen lokalt.
 
 ## Adding quizzes
 

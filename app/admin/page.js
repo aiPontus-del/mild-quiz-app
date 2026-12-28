@@ -25,8 +25,12 @@ export default function AdminPage() {
 
   async function loadList(p = pw) {
     const r = await fetch('/api/quizzes', { headers: hdrs(p) });
-    if (r.status === 401) { setNeedAuth(true); setList([]); return false; }
     const d = await r.json();
+    if ([401, 429, 503].includes(r.status)) {
+      setNeedAuth(true); setList([]);
+      if (p || r.status !== 401) setPwError(d.error); // no error before the first try
+      return false;
+    }
     setNeedAuth(false); setList(d.quizzes || []);
     return true;
   }
@@ -41,12 +45,11 @@ export default function AdminPage() {
     setPwError('');
     const ok = await loadList(pwInput);
     if (ok) { setPw(pwInput); try { sessionStorage.setItem('mq_admin_pw', pwInput); } catch (e) {} }
-    else setPwError('Fel lösenord — försök igen');
   }
 
   async function editQuiz(id) {
     const r = await fetch('/api/quizzes/' + id, { headers: hdrs(pw) }); const d = await r.json();
-    if (!d.quiz) return;
+    if (!d.quiz) { setError(d.error || 'Quizet kunde inte öppnas'); return; }
     const q = d.quiz;
     setEditing({
       id: q.id, title: q.title || '', description: q.description || '',
