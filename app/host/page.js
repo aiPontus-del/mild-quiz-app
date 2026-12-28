@@ -179,8 +179,8 @@ export default function HostPage() {
 
   return (
     <main className="qz-host">
-      {phase !== 'lobby' && phase !== 'winner' && <div style={{ position: 'absolute', zIndex: 5, left: u(48), top: u(26), fontFamily: DISPLAY, fontSize: u(26), lineHeight: 1 }}>{BRAND.name}</div>}
-      <div style={{ position: 'fixed', top: u(16), right: u(24), zIndex: 20, display: 'flex', gap: u(8) }}>
+      {phase !== 'lobby' && phase !== 'winner' && <div style={{ position: 'absolute', zIndex: 5, left: 'var(--side)', top: u(26), fontFamily: DISPLAY, fontSize: u(26), lineHeight: 1 }}>{BRAND.name}</div>}
+      <div className="qz-tools" style={{ top: u(16), right: u(24), zIndex: 20, display: 'flex', gap: u(8) }}>
         {inGame && <ControlsMenu paused={paused} onPause={pause} onUnpause={unpause} onSkip={skip} onReveal={reveal} onEnd={endGame} />}
         <button onClick={toggleFs} aria-label="Helskärm" title="Helskärm" style={iconBtn}>{isFs ? '🡼' : '⛶'}</button>
         <button onClick={toggleMute} aria-label="Ljud på/av" title="Ljud på/av" style={iconBtn}>{muted ? '🔇' : '🔊'}</button>

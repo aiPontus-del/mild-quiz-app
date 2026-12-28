@@ -80,11 +80,11 @@ export function PlayerJoin({ onJoin, error, initialPin }) {
   return (
     <Phone>
       <div className="qz-hero">
-        <Arch r={284} step={24} style={{ left: '50%', top: -20, transform: 'translate(-50%,-50%)' }} />
-        <h1 style={{ position: 'relative', margin: 0, fontWeight: 400 }}><Logo size={42} /></h1>
+        <Arch r={284} step={24} style={{ left: '50%', transform: 'translate(-50%,-50%)' }} />
+        <h1 style={{ position: 'relative', margin: 0, fontWeight: 400 }}><Logo size="var(--logo)" /></h1>
       </div>
-      <form onSubmit={(e) => { e.preventDefault(); onJoin(pin, name, avatar); }} style={{ flex: 1, display: 'flex', flexDirection: 'column', padding: '20px 26px 30px', gap: 14 }}>
-        <div className="qz-in" style={{ display: 'grid', gap: 12 }}>
+      <form className="qz-join" onSubmit={(e) => { e.preventDefault(); onJoin(pin, name, avatar); }}>
+        <div className="qz-in">
           <input value={pin} onChange={(e) => setPin(e.target.value)} inputMode="numeric" placeholder="Koden på skärmen" aria-label="Koden på skärmen"
             style={{ ...field, letterSpacing: pin ? '.12em' : 0 }} />
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ditt namn" aria-label="Ditt namn" maxLength={18} style={field} />
@@ -97,12 +97,10 @@ export function PlayerJoin({ onJoin, error, initialPin }) {
   );
 }
 
-const middle = { flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 30, textAlign: 'center' };
-
 export function PlayerWaiting({ name, avatar, title: heading, subtitle }) {
   return (
     <Phone>
-      <div style={middle}>
+      <div className="qz-middle">
         <div style={{ ...title, width: 132, height: 132, borderRadius: '50%', border: `8px solid ${C.cream}`, background: C.mustard, color: C.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 62, marginBottom: 24, animation: 'qzPop .5s ease both', overflow: 'hidden' }}>
           {avatar && avatar.startsWith('data:') ? <img src={avatar} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : avatar || name?.[0]?.toUpperCase() || '✓'}
         </div>
@@ -119,7 +117,7 @@ export function PlayerWaiting({ name, avatar, title: heading, subtitle }) {
 export function PlayerPreview({ qIndex, total, double }) {
   return (
     <Phone>
-      <div style={{ ...middle, gap: 16 }}>
+      <div className="qz-middle" style={{ gap: 16 }}>
         <div style={{ fontSize: 20, fontWeight: 800 }}>Fråga {qIndex + 1} av {total}</div>
         {double && <DoubleBadge size={18} />}
         <h1 style={{ ...title, fontSize: 38, margin: 0 }}>Gör dig redo</h1>
@@ -133,7 +131,7 @@ function Header({ qLabel, timeLeft, double }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '0 6px 12px' }}>
       <span style={{ fontSize: 18, fontWeight: 800, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{qLabel}</span>
-      {double && <DoubleBadge size={13} />}
+      {double && <DoubleBadge size={13} short />}
       <Flips text={String(timeLeft).padStart(2, '0')} label={`${timeLeft} sekunder kvar`} w={32} />
     </div>
   );
@@ -141,7 +139,7 @@ function Header({ qLabel, timeLeft, double }) {
 
 function Notice({ icon, heading, text }) {
   return (
-    <div role="status" style={{ ...middle, gap: 14 }}>
+    <div role="status" className="qz-middle" style={{ gap: 14 }}>
       <div aria-hidden="true" style={{ width: 96, height: 96, borderRadius: '50%', background: C.cream, color: C.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 44, fontWeight: 800 }}>{icon}</div>
       <h2 style={{ ...title, margin: 0, fontSize: 28 }}>{heading}</h2>
       <p style={{ margin: 0, fontSize: 17 }}>{text}</p>
@@ -262,10 +260,10 @@ export function PlayerAnswer({ qKey, qLabel, timeLeft, locked, sending, paused, 
         <div className="qz-answer">
           <Header qLabel={qLabel} timeLeft={timeLeft} double={double} />
           {paused ? <Paused /> : (locked || sending) ? <Locked sending={!locked} /> : (
-            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 20 }}>
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
-                <div style={{ fontSize: 18, fontWeight: 800 }}>Närmast vinner</div>
-                <Flips text={val} w={Math.min(60, 300 / String(val).length)} />
+            <div className="qz-guess">
+              <div className="qz-guess-value">
+                <div className="qz-tall" style={{ fontSize: 18, fontWeight: 800 }}>Närmast vinner</div>
+                <Flips text={val} w={Math.min(60, 300 / String(val).length)} unit={(n) => `calc(var(--flip) * ${n})`} />
                 {unit && <div style={{ ...title, fontSize: 24 }}>{unit}</div>}
               </div>
               <input type="range" aria-label="Din gissning" min={lo} max={hi} step={1} value={val} onChange={(e) => setGuess(Number(e.target.value))}
@@ -280,7 +278,7 @@ export function PlayerAnswer({ qKey, qLabel, timeLeft, locked, sending, paused, 
               </div>
             </div>
           )}
-          <div style={{ textAlign: 'center', fontSize: 15, color: C.soft, paddingTop: 10 }}>
+          <div className="qz-tall" style={{ textAlign: 'center', fontSize: 15, color: C.soft, paddingTop: 10 }}>
             Dra i reglaget eller finjustera med − och +
           </div>
         </div>
@@ -317,7 +315,7 @@ export function PlayerAnswer({ qKey, qLabel, timeLeft, locked, sending, paused, 
         <Header qLabel={qLabel} timeLeft={timeLeft} double={double} />
         {paused ? <Paused /> : (locked || sending) ? <Locked sending={!locked} /> : (
           <>
-            <div style={{ flex: 1, display: 'grid', gridTemplateColumns: '1fr 1fr', gridTemplateRows: `repeat(${Math.ceil(n / 2)}, minmax(84px, 1fr))`, background: C.mid, borderRadius: 40, padding: '6px 4px' }}>
+            <div style={{ flex: 1, display: 'grid', gridTemplateColumns: '1fr 1fr', gridTemplateRows: `repeat(${Math.ceil(n / 2)}, minmax(var(--buzz), 1fr))`, background: C.mid, borderRadius: 40, padding: '6px 4px' }}>
               {Array.from({ length: n }).map((_, i) => {
                 const on = sel.includes(i);
                 return (
@@ -338,7 +336,7 @@ export function PlayerAnswer({ qKey, qLabel, timeLeft, locked, sending, paused, 
             )}
           </>
         )}
-        <div style={{ textAlign: 'center', fontSize: 15, color: C.soft, paddingTop: 10 }}>
+        <div className="qz-tall" style={{ textAlign: 'center', fontSize: 15, color: C.soft, paddingTop: 10 }}>
           {multi ? 'Välj alla rätta och skicka' : 'Tryck på formen som matchar skärmen'}
         </div>
       </div>
@@ -359,7 +357,8 @@ export function PlayerFeedback({ correct, points, bonus, streak, double, score, 
   );
   return (
     <Phone bg={bg} fg={fg}>
-      <div style={{ ...middle, gap: 12 }}>
+      <div className="qz-middle qz-result">
+        <div>
         <div aria-hidden="true" style={{ width: 116, height: 116, flex: 'none', borderRadius: '50%', background: C.cream, color: C.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 62, fontWeight: 900, marginBottom: 8, animation: 'qzPop .5s ease both' }}>{near ? '📍' : correct ? (isClosest ? '🎯' : '✓') : '✕'}</div>
         <h1 style={{ ...title, fontSize: 40, margin: 0 }}>{correct ? (isClosest ? 'Närmast!' : 'Rätt!') : near ? 'Inte närmast' : 'Tyvärr'}</h1>
         {isClosest && isMap && (
@@ -372,6 +371,8 @@ export function PlayerFeedback({ correct, points, bonus, streak, double, score, 
             Rätt svar: <strong>{answer}{unit ? ` ${unit}` : ''}</strong><br />Du svarade {guess}{dist > 0 ? `, ${dist} ifrån` : ', mitt i prick!'}
           </div>
         )}
+        </div>
+        <div>
         <div style={{ ...title, fontSize: 50, animation: 'qzRise .4s ease .12s both' }}>{`+${points || 0}`}</div>
         {correct && (bonus > 0 || double) && (
           <div style={{ fontSize: 17, fontWeight: 700, lineHeight: 1.5 }}>
@@ -385,6 +386,7 @@ export function PlayerFeedback({ correct, points, bonus, streak, double, score, 
           {box('Placering', rank)}
         </div>
         <p style={{ margin: '10px 0 0', fontSize: 17 }}>Väntar på nästa fråga</p>
+        </div>
       </div>
     </Phone>
   );

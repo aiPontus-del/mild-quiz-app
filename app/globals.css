@@ -4,7 +4,8 @@ html,body{margin:0;padding:0}
 body{font-family:'Figtree','Trebuchet MS',Helvetica,Arial,sans-serif;background:var(--ground);color:var(--cream);-webkit-font-smoothing:antialiased}
 .mono{font-variant-numeric:tabular-nums}
 :focus-visible{outline:4px solid #FFD36B;outline-offset:3px}
-button{font-family:inherit}
+/* manipulation: quick taps on − and + must not zoom the page on an iPhone */
+button{font-family:inherit;touch-action:manipulation}
 input{font-family:inherit}
 .qz-in input::placeholder{color:rgba(43,21,8,.62)}
 [data-reduce="true"] *{animation-duration:.001ms!important;transition-duration:.001ms!important}
@@ -23,26 +24,82 @@ input{font-family:inherit}
 
 /* Host view: drawn for 1280 x 720 and scaled to the screen. One --u is one pixel in the drawing. */
 .qz-host{--u:max(.62px,min(calc(100vw / 1280),calc(100vh / 720)));min-height:100vh;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.qz-host{--side:calc(var(--u) * 48);--pin:var(--u);--win:calc(var(--u) * -860);--win-top:calc(var(--u) * 150)}
+.qz-tools{position:fixed}
+.qz-band{position:relative}
+.qz-title{font-size:calc(var(--u) * 64)}
+.qz-lobby{flex:1;position:relative;overflow:hidden;display:flex}
+.qz-lobby .qz-arch{right:calc(var(--u) * -290);bottom:calc(var(--u) * -460)}
+.qz-qr{align-self:flex-end;margin-right:calc(var(--u) * 10)}
+.qz-cols{flex:1;display:grid}
+.qz-top{align-items:start}
+.qz-near{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+/* A phone held upright: the drawing is 640 wide and everything is in one column */
+@media (orientation:portrait) and (max-width:600px){
+  .qz-host{--u:calc(100vw / 640);--side:calc(var(--u) * 24);--pin:calc(var(--u) * .95);--win:calc(var(--u) * -560);--win-top:calc(var(--u) * 240);min-height:100dvh;overflow:clip}
+  .qz-tools{position:absolute}
+  .qz-title{font-size:calc(var(--u) * 42)}
+  .qz-lobby{flex-direction:column}
+  .qz-lobby .qz-arch{right:auto;left:50%;bottom:calc(var(--u) * -420);transform:translateX(-50%)}
+  .qz-qr{align-self:center;margin-right:0}
+  .qz-panel{flex-wrap:wrap;gap:calc(var(--u) * 14)!important;justify-content:space-between}
+  .qz-panel .qz-scroll{order:1;flex:0 0 100%!important}
+  .qz-cols{display:flex;flex-direction:column}
+  .qz-top{align-items:stretch}
+  .qz-near{grid-template-columns:1fr}
+  .qz-next{position:sticky;bottom:0;z-index:10}
+  .qz-step{--u:calc(100vw / 640 * .67)}
+  .qz-end{flex-wrap:wrap;justify-content:center}
+  .qz-end>span{display:none}
+}
 .qz-scroll{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#EFA81C transparent}
 
 /* Player view: a drawn phone on large screens, the whole screen on a real phone */
 .qz-player{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:#0B2C26}
 .qz-phone{position:relative;width:392px;padding:12px;background:#2B1508;border-radius:46px;box-shadow:0 44px 90px -34px rgba(0,0,0,.6)}
 .qz-phone-screen{height:720px;border-radius:36px;overflow:hidden auto;display:flex;flex-direction:column}
-.qz-answer{flex:1;display:flex;flex-direction:column;padding:24px 16px 16px}
-.qz-hero{position:relative;height:275px;flex:none;overflow:hidden;display:flex;justify-content:center;padding-top:36px}
+.qz-answer{--buzz:84px;flex:1;display:flex;flex-direction:column;padding:24px 16px 16px}
+.qz-middle{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:30px;text-align:center}
+.qz-hero{--logo:42px;position:relative;height:275px;flex:none;overflow:hidden;display:flex;justify-content:center;padding-top:36px}
+.qz-hero .qz-arch{top:-20px}
+.qz-join{flex:1;display:flex;flex-direction:column;padding:20px 26px 30px;gap:14px}
+.qz-in{display:grid;gap:12px}
+/* Närmast vinner. One --flip is one pixel in the numbers, less when they don't fit. */
+.qz-guess{--flip:min(1px,calc((100vw - 40px) / 330));flex:1;display:flex;flex-direction:column;justify-content:center;gap:20px}
+.qz-guess-value{display:flex;flex-direction:column;align-items:center;gap:12px}
+/* The result in two halves: below each other, or side by side when the phone is held sideways */
+.qz-result{gap:12px}
+.qz-result>div{display:contents}
 @media (max-width:600px),(max-height:600px){
   .qz-player{padding:0;min-height:0}
   .qz-phone{width:100%;padding:0;border-radius:0;box-shadow:none}
   .qz-phone-screen{height:auto;min-height:100vh;min-height:100dvh;border-radius:0}
   .qz-answer{padding:14px 12px 12px}
 }
+@media (max-width:400px){
+  .qz-wide{display:none}
+}
+@media (max-height:600px){
+  .qz-hero{height:222px;padding-top:22px}
+  .qz-hero .qz-arch{top:-73px}
+  .qz-middle{padding:14px 20px}
+}
 @media (max-height:480px){
-  .qz-hero{height:auto;padding:18px 0 0}
+  .qz-hero{--logo:30px;height:auto;padding:14px 0 0}
   .qz-hero .qz-arch{display:none}
+  .qz-join{padding:14px 26px 18px;gap:12px}
+  .qz-answer{--buzz:72px}
+  .qz-guess{gap:8px}
+}
+@media (max-height:480px) and (min-width:500px){
+  .qz-in{grid-template-columns:1fr 1fr}
+  .qz-guess{--flip:.6px}
+  .qz-guess-value{flex-direction:row;justify-content:center}
+  .qz-result{flex-direction:row;gap:40px}
+  .qz-result>div{flex:1;max-width:320px;display:flex;flex-direction:column;align-items:center;gap:8px}
 }
 /* The round buttons. The whole square can be tapped, the button in it is as big as fits. */
-.qz-buzz{container-type:size;border:none;background:none;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;touch-action:manipulation;min-height:84px}
+.qz-buzz{container-type:size;border:none;background:none;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;touch-action:manipulation;min-height:var(--buzz)}
 .qz-buzz>span{width:112px;height:112px;width:min(82cqmin,190px);height:min(82cqmin,190px);border-radius:50%;display:flex;align-items:center;justify-content:center;position:relative;transform:translateY(-6px);transition:transform .08s ease,box-shadow .08s ease;box-shadow:0 14px 0 var(--edge),0 14px 0 7px #0B2C26}
 .qz-buzz:active>span,.qz-buzz[aria-pressed="true"]>span{transform:translateY(2px);box-shadow:0 6px 0 var(--edge),0 6px 0 7px #0B2C26}
 /* Rätt ordning: up and down buttons, beside each other when the phone is held sideways */

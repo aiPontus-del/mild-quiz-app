@@ -75,10 +75,11 @@ export function Avatar({ avatar, initial, color, size = 26 }) {
   return <span style={{ ...base, color: '#fff', fontSize: font(0.5), fontWeight: 800, background: color }}>{initial}</span>;
 }
 
-export function DoubleBadge({ size = 16 }) {
+// short: only ×2 on narrow phones, so that there is room for the question number and the name
+export function DoubleBadge({ size = 16, short }) {
   return (
     <span style={{ fontSize: size, fontWeight: 800, color: C.ink, background: C.mustard, padding: '.35em .8em', borderRadius: 999, whiteSpace: 'nowrap' }}>
-      ×2 Dubbla poäng
+      ×2<span className={short ? 'qz-wide' : undefined}> Dubbla poäng</span>
     </span>
   );
 }
