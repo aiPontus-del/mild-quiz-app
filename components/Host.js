@@ -116,7 +116,7 @@ export function HostCountdown({ n, paused }) {
   );
 }
 
-export function HostPreview({ question, qIndex, total, paused }) {
+export function HostPreview({ question, qIndex, total, paused, muted }) {
   return (
     <Card>
       <div style={{ padding: '34px 38px 40px', textAlign: 'center' }}>
@@ -125,7 +125,7 @@ export function HostPreview({ question, qIndex, total, paused }) {
           {question.double && <DoubleBadge />}
           {paused && <Tag color="#C62828">Pausad</Tag>}
         </div>
-        <Media image={question.image} video={question.video} max={300} />
+        <Media image={question.image} video={question.video} id={question.key} paused={paused} muted={muted} max={300} />
         <h1 style={{ fontSize: 'clamp(28px,3.6vw,46px)', fontWeight: 800, letterSpacing: '-.025em', lineHeight: 1.12, margin: '6px auto', maxWidth: '20ch' }}>{question.text}</h1>
         <p className="mono" style={{ color: '#9A988E', marginTop: 18, letterSpacing: '.1em', textTransform: 'uppercase', fontSize: 12 }}>Gör dig redo att svara…</p>
       </div>
@@ -133,7 +133,7 @@ export function HostPreview({ question, qIndex, total, paused }) {
   );
 }
 
-export function HostQuestion({ qIndex, total, question, timeLeft, timeLimit, answeredCount, playerCount, paused }) {
+export function HostQuestion({ qIndex, total, question, timeLeft, timeLimit, answeredCount, playerCount, paused, muted }) {
   const circ = 2 * Math.PI * 51;
   const offset = circ * (1 - timeLeft / timeLimit);
   return (
@@ -159,7 +159,7 @@ export function HostQuestion({ qIndex, total, question, timeLeft, timeLimit, ans
           </div>
         </div>
 
-        <Media image={question.image} video={question.video} max={190} />
+        <Media image={question.image} video={question.video} id={question.key} paused={paused} muted={muted} max={190} />
         <h1 style={{ fontSize: 'clamp(22px,2.8vw,38px)', fontWeight: 800, letterSpacing: '-.025em', lineHeight: 1.1, textAlign: 'center', margin: '4px auto 14px', maxWidth: '22ch' }}>{question.text}</h1>
         {question.type === 'multi' && <p className="mono" style={{ textAlign: 'center', color: '#9A988E', fontSize: 12, marginBottom: 14, textTransform: 'uppercase', letterSpacing: '.1em' }}>Välj alla rätta svar</p>}
 

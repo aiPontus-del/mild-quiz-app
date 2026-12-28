@@ -68,6 +68,7 @@ server.js              HTTP-server, Socket.IO och hela spelmotorn
 lib/store.js           Redis: rum och egna quiz
 lib/quizzes-fs.js      Läser, validerar, sparar och raderar quiz
 lib/admin-auth.js      Lösenordskontroll för quiz-API:t
+lib/video.js           Känner igen videolänkar som inte går att spela
 lib/game.js            Svarsformernas färger (poängfunktionen här används inte)
 lib/socketClient.js    Webbläsarens Socket.IO-anslutning
 lib/sound.js           Ljud och musik med WebAudio, inga ljudfiler
@@ -138,6 +139,11 @@ Frågetyperna är `single`, `truefalse`, `multi` och `closest`. Formatet för de
 `QUIZZES.md`. `closest` har `answer`, `min`, `max` och valfri `unit` i stället för `choices` och
 `correct`. `quizzes/blandat.json` har exempel på alla fyra.
 
+När ett quiz öppnas i `/admin` följer en `version` med. Har någon annan sparat under tiden svarar API:t
+409 och redigeraren frågar innan den skriver över. **Ladda ner säkerhetskopia** i `/admin` sparar alla
+egna quiz i en fil. **Läs in säkerhetskopia** lägger bara till det som saknas och ändrar aldrig quiz som
+finns.
+
 Egna quiz ligger i Redis i hashen `mq:quizzes`, ett fält per quiz. Ett eget quiz med samma `id`
 som ett medföljande går före det. Ett nytt quiz får `id` från titeln. Är det upptaget får quizet nästa
 lediga nummer, till exempel `film-2` med titeln "Film (2)". Pågående spel ligger i
@@ -184,9 +190,7 @@ Ordnade efter hur mycket de kan störa.
 
 1. **Närmast vinner ser motsägelsefullt ut.** Den som inte var närmast får skärmen för fel svar,
    men med poäng.
-2. **Medföljande quiz går inte att radera i `/admin`** när Redis används. De ligger i `quizzes/`
-   och kommer tillbaka direkt.
-3. **Next.js 14 får inga fler säkerhetsrättningar.** `npm audit` visar kända sårbarheter. Byt
+2. **Next.js 14 får inga fler säkerhetsrättningar.** `npm audit` visar kända sårbarheter. Byt
    huvudversion i en egen pull request och testa ett helt spel efteråt.
 
 Fler idéer finns i `IDEAS.md`.
@@ -200,7 +204,7 @@ npm test
 Testerna startar en lokal server med låtsas-Redis och spelar riktiga omgångar på ungefär 30
 sekunder. De rör inte produktion. Stäng `npm run dev` först, eftersom båda använder `.next`.
 
-Resultatet ska vara 22 godkända och 0 underkända.
+Resultatet ska vara 25 godkända och 0 underkända.
 
 Testerna täcker servern, inte utseendet. Prova ändringar i gränssnittet med ett värdfönster och
 minst två spelare, varav en på en riktig mobil.

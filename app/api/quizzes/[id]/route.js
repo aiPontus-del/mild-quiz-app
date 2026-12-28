@@ -10,7 +10,7 @@ export async function GET(request, { params }) {
   await QZ.refresh();
   const quiz = QZ.rawOne(params.id);
   if (!quiz) return NextResponse.json({ error: 'Hittades inte' }, { status: 404 });
-  return NextResponse.json({ quiz });
+  return NextResponse.json({ quiz, version: QZ.version(quiz) });
 }
 
 export async function DELETE(request, { params }) {

@@ -182,8 +182,8 @@ export default function HostPage() {
       </div>
       {phase === 'lobby' && <HostLobby pin={pin} joinUrl={joinUrl} qr={qr} players={withPhotos(players)} notice={notice} quiz={quiz} quizzes={quizzes} onPickQuiz={pickQuiz} onStart={start} />}
       {phase === 'countdown' && <HostCountdown n={count} paused={paused} />}
-      {phase === 'preview' && <HostPreview question={q} qIndex={q.qIndex} total={q.total} paused={paused} />}
-      {phase === 'question' && <HostQuestion qIndex={q.qIndex} total={q.total} question={q} timeLeft={timeLeft} timeLimit={q.timeLimit} answeredCount={answered.count} playerCount={answered.total || players.length} paused={paused} />}
+      {phase === 'preview' && <HostPreview question={q} qIndex={q.qIndex} total={q.total} paused={paused} muted={muted} />}
+      {phase === 'question' && <HostQuestion qIndex={q.qIndex} total={q.total} question={q} timeLeft={timeLeft} timeLimit={q.timeLimit} answeredCount={answered.count} playerCount={answered.total || players.length} paused={paused} muted={muted} />}
       {phase === 'results' && <HostResults question={resultsQuestion} distribution={results.distribution || []} leaderboard={withPhotos(results.leaderboard)} onNext={next} isLast={results.isLast} answer={results.answer} unit={results.unit} guesses={withPhotos(results.guesses)} />}
       {phase === 'winner' && <HostWinner podium={withPhotos(podium)} onRestart={restart} onNewGame={resetGame} />}
     </main>
