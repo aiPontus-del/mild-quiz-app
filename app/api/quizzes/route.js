@@ -17,6 +17,6 @@ export async function POST(request) {
   let body;
   try { body = await request.json(); } catch (e) { return NextResponse.json({ error: 'Ogiltig JSON' }, { status: 400 }); }
   const res = await QZ.save(body);
-  if (res.error) return NextResponse.json(res, { status: 400 });
+  if (res.error) return NextResponse.json({ error: res.error }, { status: res.unavailable ? 503 : 400 });
   return NextResponse.json(res);
 }
