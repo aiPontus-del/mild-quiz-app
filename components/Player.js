@@ -142,17 +142,17 @@ function Paused() {
     </div>
   );
 }
-function Locked() {
+function Locked({ sending }) {
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#fff', textAlign: 'center', gap: 14 }}>
-      <div style={{ width: 80, height: 80, borderRadius: '50%', background: 'rgba(0,255,209,.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 36 }}>✓</div>
-      <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800 }}>Svar låst</h2>
-      <p className="mono" style={{ color: '#7C7C7C', fontSize: 12 }}>Väntar på de andra spelarna…</p>
+      <div style={{ width: 80, height: 80, borderRadius: '50%', background: 'rgba(0,255,209,.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 36 }}>{sending ? '…' : '✓'}</div>
+      <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800 }}>{sending ? 'Skickar svar…' : 'Svar låst'}</h2>
+      <p className="mono" style={{ color: '#7C7C7C', fontSize: 12 }}>{sending ? 'Vänta kvar på den här skärmen' : 'Väntar på de andra spelarna…'}</p>
     </div>
   );
 }
 
-export function PlayerAnswer({ qLabel, timeLeft, locked, paused, type, choiceCount, choices, min, max, unit, double, onSubmit }) {
+export function PlayerAnswer({ qLabel, timeLeft, locked, sending, paused, type, choiceCount, choices, min, max, unit, double, onSubmit }) {
   const [sel, setSel] = useState([]);
   const [guess, setGuess] = useState(null);
   useEffect(() => { setSel([]); setGuess(null); }, [qLabel]);
@@ -164,9 +164,9 @@ export function PlayerAnswer({ qLabel, timeLeft, locked, paused, type, choiceCou
     const nudge = { border: 'none', cursor: 'pointer', borderRadius: 16, background: 'rgba(255,255,255,.12)', color: '#fff', fontSize: 26, fontWeight: 800, width: 62, height: 54, flex: 'none' };
     return (
       <Phone>
-        <div style={{ padding: '40px 20px 16px', display: 'flex', flexDirection: 'column', height: '100%' }}>
+        <div className="qz-answer">
           <Header qLabel={qLabel} timeLeft={timeLeft} double={double} />
-          {paused ? <Paused /> : locked ? <Locked /> : (
+          {paused ? <Paused /> : (locked || sending) ? <Locked sending={!locked} /> : (
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 16, color: '#fff' }}>
               <div style={{ textAlign: 'center' }}>
                 <div className="mono" style={{ fontSize: 52, fontWeight: 700, lineHeight: 1 }}>{val}{unit ? <span style={{ fontSize: 20, opacity: .7 }}> {unit}</span> : null}</div>
@@ -198,9 +198,9 @@ export function PlayerAnswer({ qLabel, timeLeft, locked, paused, type, choiceCou
   if (type === 'truefalse') {
     return (
       <Phone>
-        <div style={{ padding: '40px 16px 16px', display: 'flex', flexDirection: 'column', height: '100%' }}>
+        <div className="qz-answer">
           <Header qLabel={qLabel} timeLeft={timeLeft} double={double} />
-          {paused ? <Paused /> : locked ? <Locked /> : (
+          {paused ? <Paused /> : (locked || sending) ? <Locked sending={!locked} /> : (
             <div style={{ flex: 1, display: 'grid', gridTemplateRows: '1fr 1fr', gap: 12 }}>
               {[0, 1].map((i) => (
                 <button key={i} onClick={() => onSubmit(i)} className="qz-press"
@@ -220,9 +220,9 @@ export function PlayerAnswer({ qLabel, timeLeft, locked, paused, type, choiceCou
   const toggle = (i) => setSel((s) => s.includes(i) ? s.filter((x) => x !== i) : [...s, i]);
   return (
     <Phone>
-      <div style={{ padding: '40px 16px 16px', display: 'flex', flexDirection: 'column', height: '100%' }}>
+      <div className="qz-answer">
         <Header qLabel={qLabel} timeLeft={timeLeft} double={double} />
-        {paused ? <Paused /> : locked ? <Locked /> : (
+        {paused ? <Paused /> : (locked || sending) ? <Locked sending={!locked} /> : (
           <>
             <div style={{ flex: 1, display: 'grid', gridTemplateColumns: '1fr 1fr', gridTemplateRows: '1fr 1fr', gap: 12 }}>
               {Array.from({ length: n }).map((_, i) => {

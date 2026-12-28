@@ -300,4 +300,49 @@ describe('Mild Quiz', { concurrency: true }, () => {
     await sleep(1000);
     assert.ok(!old.log.some((e) => e.event === 'game:countdown'));
   });
+
+  test('spelare kan inte styra spelet', async () => {
+    const { host, players: [player], pin } = await lobby(['Nyfiken', 'Annan']);
+    for (const event of ['host:setQuiz', 'host:start', 'host:reset']) player.emit(event, { quizId: 'antiken' });
+    await sleep(500);
+    assert.ok(!host.log.some((e) => ['game:countdown', 'room:cleared', 'room:quiz'].includes(e.event)));
+    host.emit('host:start');
+    await waitFor(host, 'game:question');
+    for (const event of ['host:pause', 'host:reveal', 'host:skip', 'host:end', 'host:restart']) player.emit(event);
+    await sleep(500);
+    assert.ok(!host.log.some((e) => ['game:paused', 'game:results', 'game:over', 'room:reset'].includes(e.event)));
+    assert.ok((await ask(connect(), 'player:rejoin', { pin, token: player.token })).ok, 'spelaren är kvar');
+  });
+
+  test('svar som skickas om efter återanslutning räknas en gång och bara på rätt fråga', async () => {
+    const { host, players: [player], pin } = await lobby(['Hackig', 'Annan']);
+    host.emit('host:start');
+    const shown = await waitFor(player, 'game:question');
+    player.disconnect();
+    const again = connect();
+    await ask(again, 'player:rejoin', { pin, token: player.token });
+    const same = await waitFor(again, 'game:question');
+    assert.equal(same.key, shown.key);
+    const answer = { key: shown.key, answer: answerFor(shown, true) };
+    assert.equal((await ask(again, 'player:answer', answer)).ok, true);
+    assert.equal((await ask(again, 'player:answer', answer)).ok, true, 'samma svar igen bekräftas');
+    host.emit('host:skip');
+    const next = await waitFor(again, 'game:question', (q) => q.qIndex === 1);
+    assert.equal((await ask(again, 'player:answer', answer)).ok, false, 'gammalt svar räknas inte på ny fråga');
+    assert.equal((await ask(again, 'player:answer', { key: next.key, answer: answerFor(next, true) })).ok, true);
+  });
+
+  test('en andra värdflik tar över och den första tar tillbaka spelet', async () => {
+    const { host, pin, token } = await lobby(['Gäst']);
+    const second = connect();
+    assert.ok((await ask(second, 'host:resume', { pin, token })).ok);
+    await waitFor(host, 'host:moved', undefined, 1000);
+    assert.equal((await ask(host, 'host:resume', { pin, token, standby: true })).standby, true, 'en väntande flik tar inte spelet');
+    second.disconnect();
+    await waitFor(host, 'host:available', undefined, 2000);
+    const back = await ask(host, 'host:resume', { pin, token, standby: true });
+    assert.equal(back.standby, undefined);
+    assert.ok((await ask(connect(), 'player:join', { pin, name: 'Ny' })).ok);
+    await waitFor(host, 'room:players', (d) => d.players.some((p) => p.name === 'Ny'), 2000);
+  });
 });

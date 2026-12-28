@@ -61,7 +61,7 @@ export function HostLobby({ pin, joinUrl, players, quiz, quizzes, onPickQuiz, on
             style={{ fontFamily: 'inherit', fontWeight: 700, fontSize: 15, padding: '8px 12px', borderRadius: 12, border: '1px solid rgba(0,0,0,.12)', background: '#fff', cursor: 'pointer' }}>
             {quizzes.map((q) => <option key={q.id} value={q.id}>{q.title} · {q.count ?? (q.questions && q.questions.length)} frågor</option>)}
           </select>
-          <a href="/admin" style={{ marginLeft: 'auto', fontFamily: "'JetBrains Mono',monospace", fontSize: 11, letterSpacing: '.1em', textTransform: 'uppercase', color: '#00A58F', textDecoration: 'none' }}>✎ Skapa / redigera quiz</a>
+          <a href="/admin" target="mild-admin" style={{ marginLeft: 'auto', fontFamily: "'JetBrains Mono',monospace", fontSize: 11, letterSpacing: '.1em', textTransform: 'uppercase', color: '#00A58F', textDecoration: 'none' }}>✎ Skapa / redigera quiz</a>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '360px 1fr', gap: 22 }}>

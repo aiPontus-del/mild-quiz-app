@@ -22,11 +22,11 @@ export function Card({ children, wide = 1060 }) {
   );
 }
 
+// A drawn phone on large screens. On a real phone it fills the screen (globals.css).
 export function Phone({ children, bg = '#101010' }) {
   return (
-    <div style={{ width: 392, background: '#141414', borderRadius: 46, padding: 12, boxShadow: '0 44px 90px -34px rgba(0,0,0,.6)', position: 'relative' }}>
-      <div style={{ position: 'absolute', top: 14, left: '50%', transform: 'translateX(-50%)', width: 120, height: 26, background: '#141414', borderRadius: '0 0 16px 16px', zIndex: 5 }} />
-      <div style={{ borderRadius: 36, overflow: 'hidden', height: 720, background: bg, display: 'flex', flexDirection: 'column' }}>
+    <div className="qz-phone">
+      <div className="qz-phone-screen" style={{ background: bg }}>
         {children}
       </div>
     </div>
