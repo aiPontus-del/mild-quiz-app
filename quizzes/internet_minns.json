@@ -1,0 +1,22 @@
+{
+  "id": "internet-minns",
+  "title": "Internet minns allt",
+  "description": "Memes, virala klipp och sajterna du trodde att alla hade glömt.",
+  "questions": [
+    {"type":"blur","text":"Vilket djur dansade på en av 1990-talets mest spridda webbsidor?","image":"/assets/quiz/hamster.jpg","choices":["Ekorre","Marsvin","Hamster","Mus"],"correct":2,"timeLimit":25},
+    {"type":"closest","text":"Hur många sekunder är det allra första klippet på Youtube?","answer":19,"min":1,"max":120,"unit":"sekunder","timeLimit":25},
+    {"text":"Klänningen som delade internet 2015. Vilka färger hade den på riktigt?","choices":["Blå och svart","Vit och guld","Lila och brun","Grön och silver"],"correct":0,"timeLimit":20},
+    {"type":"truefalse","text":"Crazy Frogs motorljud gjordes av en tonåring från Göteborg.","correct":0,"timeLimit":15},
+    {"type":"order","text":"Ordna de virala succéerna, den äldsta först","choices":["Numa Numa","Charlie Bit My Finger","Gangnam Style","Ice Bucket Challenge"],"facts":["2004","2007","2012","2014"],"timeLimit":40},
+    {"text":"Vad hette Grumpy Cat på riktigt?","choices":["Princess","Tardar Sauce","Lucifer","Mr. Whiskers"],"correct":1,"timeLimit":20},
+    {"type":"map","text":"Killen på bilden vänder sig om efter en annan tjej. Var i Europa togs fotot till memen Distracted Boyfriend?","area":"europe","lat":41.984,"lon":2.824,"place":"Girona, Spanien","timeLimit":40},
+    {"type":"truefalse","text":"Världens första webbkamera bevakade en kaffebryggare.","correct":0,"timeLimit":15},
+    {"text":"Vad slog Kylie Jenners rekord som mest gillade bild på Instagram 2019?","choices":["En avokado","Påven","Ett ägg","En sovande tax"],"correct":2,"timeLimit":20},
+    {"type":"multi","text":"Vilka var riktiga svenska communityn?","choices":["Lunarstorm","Playahead","Bilddagboken","Snackisnätet"],"correct":[0,1,2],"timeLimit":25},
+    {"type":"closest","text":"Vilket år stängdes Lunarstorm?","answer":2010,"min":2000,"max":2025,"timeLimit":25},
+    {"text":"Vi säger snabel-a. Vad kallar italienarna @?","choices":["Apsvans","Kanelsnurra","Öra","Snigel"],"correct":3,"timeLimit":20},
+    {"type":"truefalse","text":"Det allra första klippet på Youtube handlar om en katt.","correct":1,"timeLimit":15},
+    {"text":"Vad skrev Twitters grundare i den första tweeten 2006?","choices":["hello world","just setting up my twttr","is anybody out there?","first!"],"correct":1,"timeLimit":20},
+    {"type":"closest","text":"Du har blivit rickrollad! Vilket år släpptes ”Never Gonna Give You Up”?","answer":1987,"min":1975,"max":2010,"timeLimit":25,"double":true}
+  ]
+}

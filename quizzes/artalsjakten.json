@@ -1,0 +1,22 @@
+{
+  "id": "artalsjakten",
+  "title": "Årtalsjakten",
+  "description": "Högertrafik, hamburgare och Kalle Anka. När hände det egentligen?",
+  "questions": [
+    {"type":"closest","text":"Vilket år öppnade Sveriges första McDonald’s?","answer":1973,"min":1955,"max":2005,"timeLimit":25},
+    {"text":"Vilket år? Fåret Dolly föds, Spice Girls släpper Wannabe och alla dansar Macarena.","choices":["1994","1998","2000","1996"],"correct":3,"timeLimit":20},
+    {"type":"truefalse","text":"Star Wars hade biopremiär innan giljotinen användes för sista gången i Frankrike.","correct":0,"timeLimit":15},
+    {"type":"closest","text":"Vilket år gick Sverige över till högertrafik?","answer":1967,"min":1930,"max":1990,"timeLimit":25},
+    {"type":"order","text":"Ordna Sveriges vinnare i Eurovision, den äldsta först","choices":["ABBA – Waterloo","Herreys – Diggi-loo diggi-ley","Carola – Fångad av en stormvind","Charlotte Nilsson – Tusen och en natt"],"facts":["1974","1984","1991","1999"],"timeLimit":40},
+    {"type":"map","text":"1912 sjönk Titanic. Var ligger vraket?","area":"world","lat":41.733,"lon":-49.947,"place":"Titanics vrak","timeLimit":40},
+    {"text":"Vilket år? Zlatan gör cykelspark mot England, Loreen vinner med Euphoria och Gangnam Style når en miljard visningar.","choices":["2010","2014","2012","2015"],"correct":2,"timeLimit":25},
+    {"type":"blur","text":"En statuspryl från 1980-talet. Vad är det?","image":"/assets/quiz/mobira.jpg","choices":["En symaskin","En mobiltelefon","En filmkamera","En reseskrivmaskin"],"correct":1,"timeLimit":25},
+    {"type":"truefalse","text":"Spelföretaget Nintendo grundades på 1800-talet.","correct":0,"timeLimit":15},
+    {"type":"closest","text":"Vilket år skickades världens första sms?","answer":1992,"min":1980,"max":2010,"timeLimit":25},
+    {"type":"multi","text":"Vilka av spelen kom ut på 1980-talet?","choices":["Pac-Man","Tetris","Super Mario Bros.","Sonic the Hedgehog"],"correct":[0,1,2],"timeLimit":25},
+    {"type":"map","text":"1989 föll muren. Sätt nålen i rätt stad!","area":"europe","lat":52.5163,"lon":13.3777,"place":"Berlin","timeLimit":40},
+    {"type":"order","text":"Ordna tjänsterna efter när de lanserades, den äldsta först","choices":["Google","Facebook","Spotify","Instagram"],"facts":["1998","2004","2008","2010"],"timeLimit":40},
+    {"type":"closest","text":"Vilket år slutade 50-öringen att gälla som betalning?","answer":2010,"min":1990,"max":2020,"timeLimit":25},
+    {"type":"closest","text":"Vilket år visades Kalle Anka på julafton i svensk tv för första gången?","answer":1960,"min":1945,"max":1995,"timeLimit":25,"double":true}
+  ]
+}

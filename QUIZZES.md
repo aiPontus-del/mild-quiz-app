@@ -61,7 +61,7 @@ automatiskt vid start — du behöver inte registrera dem någonstans.
 
 ## Extra på vilken fråga som helst
 
-- **Bild:** `"image": "https://…/bild.jpg"` — visas på storbilden.
+- **Bild:** `"image": "https://…/bild.jpg"` — visas på storbilden. Egna bilder kan ligga i `public/assets/quiz/` (`"image": "/assets/quiz/bild.jpg"`). Repot är publikt, så använd bara bilder med fri licens och skriv in fotografen i `public/assets/quiz/KÄLLOR.md`.
 - **Video:** `"video": "https://…/klipp.mp4"` — spelas upp på storbilden med ljud. Måste vara en direktlänk till en fil, inte YouTube eller Vimeo.
 - **Dubbla poäng:** `"double": true` — frågan ger ×2 poäng (bonus inkluderad).
 

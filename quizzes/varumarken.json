@@ -1,0 +1,22 @@
+{
+  "id": "varumarken",
+  "title": "Varumärken bakom kulisserna",
+  "description": "Torkad fisk, traktorer och en logga för 35 dollar.",
+  "questions": [
+    {"text":"Vad betyder Volvo på latin?","choices":["Stark som en oxe","Säker väg","Jag rullar","Framåt"],"correct":2,"timeLimit":20},
+    {"text":"Vad sålde Samsung när företaget startade 1938?","choices":["Radioapparater","Torkad fisk och nudlar","Cyklar","Skolböcker"],"correct":1,"timeLimit":20},
+    {"type":"closest","text":"Hur många dollar fick studenten som ritade Nikes logga i betalt?","answer":35,"min":0,"max":1000,"unit":"dollar","timeLimit":25},
+    {"text":"I och K är Ingvar Kamprad. Vad står A:et i IKEA för?","choices":["Älmhult","Aktiebolag","Allt för hemmet","Agunnaryd"],"correct":3,"timeLimit":20},
+    {"type":"map","text":"Var öppnade det första IKEA-varuhuset?","area":"sweden","lat":56.551,"lon":14.137,"place":"Älmhult, Småland","timeLimit":40},
+    {"type":"truefalse","text":"Fanta uppfanns i Tyskland under andra världskriget.","correct":0,"timeLimit":15},
+    {"type":"blur","text":"Vilken pryl gav Apple en rejäl skjuts på 2000-talet?","image":"/assets/quiz/ipod.jpg","choices":["iPod","En kortterminal","En miniräknare","Apple Watch"],"correct":0,"timeLimit":25},
+    {"type":"multi","text":"Vad har Husqvarna tillverkat genom åren?","choices":["Gevär","Symaskiner","Motorcyklar","Pianon"],"correct":[0,1,2],"timeLimit":25},
+    {"text":"Vad tillverkade Lamborghini innan det blev sportbilar?","choices":["Kaffemaskiner","Dammsugare","Traktorer","Mopeder"],"correct":2,"timeLimit":20},
+    {"type":"truefalse","text":"LEGO är danska och betyder ”liten kloss”.","correct":1,"timeLimit":15},
+    {"type":"order","text":"Ordna företagen, det äldsta först","choices":["Husqvarna","Ericsson","Volvo","H&M"],"facts":["1689","1876","1927","1947"],"timeLimit":40},
+    {"text":"Vad betyder glassmärket Häagen-Dazs?","choices":["Kalla dagar på danska","Grundarens efternamn","Is och grädde på holländska","Ingenting, det är påhittat"],"correct":3,"timeLimit":20},
+    {"type":"map","text":"Nokia är också en stad. Var ligger den?","area":"europe","lat":61.477,"lon":23.505,"place":"Nokia, Finland","timeLimit":40},
+    {"text":"Vad hette Google från början?","choices":["FindIt","BackRub","WebSpider","Googol Maps"],"correct":1,"timeLimit":20},
+    {"type":"closest","text":"Hur gammal var Ingvar Kamprad när han grundade IKEA?","answer":17,"min":10,"max":60,"unit":"år","timeLimit":25,"double":true}
+  ]
+}

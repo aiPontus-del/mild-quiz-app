@@ -1,0 +1,22 @@
+{
+  "id": "suddigt-lage",
+  "title": "Suddigt läge",
+  "description": "Bilden blir skarpare för varje sekund. Vågar du chansa tidigt?",
+  "questions": [
+    {"type":"blur","text":"Vi börjar mjukt. Vad är det på bilden?","image":"/assets/quiz/toapapper.jpg","choices":["En toarulle","En bröllopstårta","En kabelrulle","En lampskärm"],"correct":0,"timeLimit":25},
+    {"type":"blur","text":"Vad är det för något ätbart?","image":"/assets/quiz/ananas.jpg","choices":["Kaktusfikon","Jackfrukt","Majskolv","Ananas"],"correct":3,"timeLimit":25},
+    {"type":"blur","text":"Nybesökt frisör. Vilket djur är det?","image":"/assets/quiz/alpacka.jpg","choices":["Pudel","Struts","Alpacka","Dromedar"],"correct":2,"timeLimit":25},
+    {"type":"truefalse","text":"Ananas växer på träd.","correct":1,"timeLimit":15},
+    {"type":"blur","text":"Vad ligger här?","image":"/assets/quiz/popcorn.jpg","choices":["Popcorn","Blomkål","Äggröra","Vita vinbär"],"correct":0,"timeLimit":25},
+    {"type":"blur","text":"Vilken grönsak är det?","image":"/assets/quiz/kronartskocka.jpg","choices":["Brysselkål","Savojkål","Sparris","Kronärtskocka"],"correct":3,"timeLimit":25},
+    {"type":"blur","text":"Vem hänger här?","image":"/assets/quiz/sengangare.jpg","choices":["En orangutang","En koala","En sengångare","En tvättbjörn"],"correct":2,"timeLimit":25},
+    {"type":"closest","text":"Hur många minuter kan en sengångare hålla andan under vatten?","answer":40,"min":1,"max":120,"unit":"minuter","timeLimit":25},
+    {"type":"blur","text":"Vad är det här för instrument?","image":"/assets/quiz/dragspel.jpg","choices":["Dragspel","Elorgel","Cittra","Säckpipa"],"correct":0,"timeLimit":25},
+    {"type":"blur","text":"Lunchdags. Vad står på menyn?","image":"/assets/quiz/sushi.jpg","choices":["Jordgubbstårta","Rökt skinka","Geléhallon","Sushi"],"correct":3,"timeLimit":25},
+    {"type":"multi","text":"Vilka av djuren är gnagare?","choices":["Präriehund","Bäver","Marsvin","Igelkott"],"correct":[0,1,2],"timeLimit":25},
+    {"type":"blur","text":"Vem är det som mumsar?","image":"/assets/quiz/prariehund.jpg","choices":["En utter","En präriehund","En bäver","En björnunge"],"correct":1,"timeLimit":25},
+    {"type":"order","text":"Ordna djuren från lättast till tyngst","choices":["Igelkott","Alpacka","Isbjörn","Elefant"],"facts":["ca 1 kg","ca 60 kg","ca 450 kg","flera ton"],"timeLimit":40},
+    {"type":"blur","text":"Vad svävar förbi här?","image":"/assets/quiz/manet.jpg","choices":["En jellyshot","En lavalampa","En bläckfisk","En manet"],"correct":3,"timeLimit":25},
+    {"type":"blur","text":"Sista bilden, dubbla poäng. Vilken kändis är det?","image":"/assets/quiz/nefertiti.jpg","choices":["Kleopatra","Tutankhamon","Nefertiti","Sfinxen"],"correct":2,"timeLimit":25,"double":true}
+  ]
+}

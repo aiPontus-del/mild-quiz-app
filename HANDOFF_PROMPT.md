@@ -79,7 +79,8 @@ app/admin/page.js      Quizredigeraren
 app/api/quizzes/       REST-API för quiz
 app/api/ping/          Anropas av värdsidan var femte minut så att servern inte somnar
 app/api/health/        Läser från databasen och svarar 503 om den inte går att nå
-quizzes/*.json         33 medföljande quiz
+quizzes/*.json         43 medföljande quiz
+public/assets/quiz/    Quizens fotografier, med fotografer i KÄLLOR.md
 tests/spel.test.mjs    Tester
 ```
 
@@ -179,7 +180,7 @@ loggen visar det nya värdet, och kör Manual Deploy om `/admin` och spelet bete
 `[storage: redis]` betyder bara att `REDIS_URL` är satt. Det är raden `redis connected ✓` som visar
 att anslutningen fungerar. Den andra klienten loggar samma rader först när `/admin` öppnas.
 
-Räkna också quizen i `/admin`. Fler än 33 betyder att egna quiz läses in. Exakt 33 betyder oftast
+Räkna också quizen i `/admin`. Fler än 43 betyder att egna quiz läses in. Exakt 43 betyder oftast
 att Redis inte går att nå, eftersom Pontus har egna quiz. Titta i så fall i Upstash, **Data
 Browser**, efter `mq:quizzes`. Finns den är quizen kvar, oavsett vad appen visar.
 
@@ -210,7 +211,7 @@ npm test
 Testerna startar en lokal server med låtsas-Redis och spelar riktiga omgångar på ungefär 30
 sekunder. De rör inte produktion. Stäng `npm run dev` först, eftersom båda använder `.next`.
 
-Resultatet ska vara 26 godkända och 0 underkända.
+Resultatet ska vara 27 godkända och 0 underkända.
 
 Testerna täcker servern, inte utseendet. Prova ändringar i gränssnittet med ett värdfönster och
 minst två spelare, varav en på en riktig mobil.

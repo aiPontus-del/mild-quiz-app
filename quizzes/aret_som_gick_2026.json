@@ -1,0 +1,22 @@
+{
+  "id": "aret-som-gick-2026",
+  "title": "Året som gick: 2026",
+  "description": "OS-guld, Eurovision, månresa och en ny Bond. Hängde du med?",
+  "questions": [
+    {"text":"Vad blev Årets julklapp 2026?","choices":["Vuxenleksaken","AI-glasögonen","Startnummer till ett motionslopp","Bastutunnan"],"correct":2,"timeLimit":20},
+    {"type":"closest","text":"Hur många medaljer tog Sverige i vinter-OS i Milano och Cortina?","answer":18,"min":0,"max":50,"unit":"medaljer","timeLimit":25},
+    {"type":"map","text":"Damernas alpina OS-lopp kördes i Cortina. Var ligger det?","area":"europe","lat":46.54,"lon":12.136,"place":"Cortina d’Ampezzo, Italien","timeLimit":40},
+    {"text":"Vilket land vann Eurovision i Wien?","choices":["Israel","Finland","Rumänien","Bulgarien"],"correct":3,"timeLimit":20},
+    {"type":"closest","text":"På vilken plats slutade Sveriges Felicia i Eurovisionfinalen?","answer":20,"min":1,"max":25,"timeLimit":25},
+    {"type":"multi","text":"Vilka länder var värdar för herrarnas fotbolls-VM?","choices":["USA","Mexiko","Kanada","Brasilien"],"correct":[0,1,2],"timeLimit":25},
+    {"text":"Hur slutade Sveriges VM-premiär mot Tunisien?","choices":["5–1","0–0","2–3","1–0"],"correct":0,"timeLimit":20},
+    {"type":"map","text":"Spanien slog Argentina i VM-finalen. Var spelades den?","area":"world","lat":40.8135,"lon":-74.0745,"place":"East Rutherford, New Jersey","timeLimit":40},
+    {"text":"Vilket litet ord blev årets ord i Norge, tack vare fotbollsfansen?","choices":["Skål!","Heia!","Ro!","Uff!"],"correct":2,"timeLimit":20},
+    {"type":"truefalse","text":"I april gick besättningen på Artemis II på månen, som de första sedan 1972.","correct":1,"timeLimit":15},
+    {"type":"order","text":"Ordna filmerna efter biointäkter i världen, den största först","choices":["Spider-Man: Brand New Day","The Odyssey","Toy Story 5","The Devil Wears Prada 2"],"facts":["2,5 md dollar","1,8 md dollar","1,1 md dollar","0,7 md dollar"],"timeLimit":40},
+    {"type":"blur","text":"Årets största biosuccé handlar om en hjälte med det här djurets krafter. Vilket djur?","image":"/assets/quiz/spindel.jpg","choices":["Skorpion","Krabba","Fästing","Spindel"],"correct":3,"timeLimit":25},
+    {"text":"Vem presenterades i november som nästa James Bond?","choices":["Aaron Taylor-Johnson","Jacob Elordi","Robert Pattinson","Callum Turner"],"correct":2,"timeLimit":20},
+    {"text":"Vad hade litteraturpristagaren Anne Carson på fötterna när hon tog emot Nobelpriset?","choices":["Birkenstocks","Röda cowboystövlar","Vita sneakers","Ingenting"],"correct":1,"timeLimit":20},
+    {"type":"order","text":"Ordna händelserna från 2026, det som hände först överst","choices":["Vinter-OS i Italien","Artemis II rundar månen","Eurovision i Wien","VM-finalen i fotboll"],"facts":["februari","april","maj","juli"],"timeLimit":40,"double":true}
+  ]
+}
