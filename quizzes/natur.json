@@ -34,7 +34,7 @@
       "correct": 1
     },
     {
-      "text": "Vad kallas honungsbinas dans som visar väg till mat?",
+      "text": "Vad kallas honungsbinas dans som visar både riktning och avstånd till mat?",
       "choices": [
         "Cirkeldans",
         "Vickdans (svängdans)",
@@ -67,7 +67,7 @@
       "text": "Vilken fågel är känd för att härma andra ljud?",
       "choices": [
         "Koltrast",
-        "Stare",
+        "Gråsparv",
         "Härmtrast",
         "Lärka"
       ],

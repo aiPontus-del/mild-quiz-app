@@ -14,7 +14,7 @@
       "correct": 1
     },
     {
-      "text": "Vilket land har en lönnlöv i sin flagga?",
+      "text": "Vilket land har ett lönnlöv i sin flagga?",
       "choices": [
         "USA",
         "Kanada",
@@ -44,7 +44,7 @@
       "correct": 1
     },
     {
-      "text": "Vilket land har en cederträd i sin flagga?",
+      "text": "Vilket land har ett cederträd i sin flagga?",
       "choices": [
         "Libanon",
         "Israel",
@@ -54,7 +54,7 @@
       "correct": 0
     },
     {
-      "text": "Vilket land har världens folkrikaste demokrati?",
+      "text": "Vilket land är världens folkrikaste demokrati?",
       "choices": [
         "USA",
         "Indien",
@@ -97,7 +97,7 @@
       "text": "Vilket lands flagga har en drake?",
       "choices": [
         "Bhutan",
-        "Wales (del av UK)",
+        "Mongoliet",
         "Kina",
         "Vietnam"
       ],
@@ -124,7 +124,7 @@
       "correct": 1
     },
     {
-      "text": "Vilket land har formen som ofta jämförs med en drake och har Hanoi som huvudstad?",
+      "text": "Vilket land har en form som ofta liknas vid en drake, och Hanoi som huvudstad?",
       "choices": [
         "Thailand",
         "Vietnam",

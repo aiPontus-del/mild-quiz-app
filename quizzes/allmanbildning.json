@@ -24,7 +24,7 @@
       "correct": 1
     },
     {
-      "text": "Vilken är den enda kroppsdel som inte kan reparera sig själv (saknar blodtillförsel)?",
+      "text": "Vad i kroppen saknar levande celler och kan aldrig växa tillbaka om det skadas?",
       "choices": [
         "Naglarna",
         "Tandemaljen",
@@ -77,7 +77,7 @@
       "text": "Vilket är det vanligaste efternamnet i världen?",
       "choices": [
         "Smith",
-        "Wang/Wong",
+        "Wang",
         "Garcia",
         "Müller"
       ],

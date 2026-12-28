@@ -44,7 +44,7 @@
       "correct": 1
     },
     {
-      "text": "Vad kallas en grupp kråkor på engelska/biologiskt (svenskt: ofta 'flock')?",
+      "text": "Vad kallas en flock kråkor på engelska?",
       "choices": [
         "Pod",
         "Murder",
@@ -64,7 +64,7 @@
       "correct": 1
     },
     {
-      "text": "Vilket djur har det starkaste bettet i förhållande till storlek?",
+      "text": "Vilket djur har det starkaste bett som har uppmätts?",
       "choices": [
         "Krokodil",
         "Myrslok",
@@ -79,7 +79,7 @@
         "Flygekorre",
         "Fladdermus",
         "Flygande lemur",
-        "Sockerek­orre"
+        "Sockerekorre"
       ],
       "correct": 1
     },
@@ -99,7 +99,7 @@
         "Groda",
         "Axolotl",
         "Padda",
-        "Salamander­fisk"
+        "Salamanderfisk"
       ],
       "correct": 1
     },
@@ -117,7 +117,7 @@
       "text": "Vad kallas djur som är aktiva i skymning och gryning?",
       "choices": [
         "Nokturna",
-        "Crepuskulära",
+        "Krepuskulära",
         "Diurna",
         "Hibernerande"
       ],

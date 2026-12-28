@@ -74,7 +74,7 @@
       "correct": 2
     },
     {
-      "text": "Vilken huvudstad ligger på två kontinenter?",
+      "text": "Vilken storstad ligger på två kontinenter?",
       "choices": [
         "Aten",
         "Istanbul",
@@ -104,7 +104,7 @@
       "correct": 1
     },
     {
-      "text": "Vilket land delas av floden och staden vid 'Öresund' med Sverige?",
+      "text": "Vilket land ligger på andra sidan Öresund, sett från Sverige?",
       "choices": [
         "Tyskland",
         "Danmark",
@@ -135,7 +135,7 @@
     },
     {
       "type": "truefalse",
-      "text": "Reykjavik är världens nordligaste huvudstad.",
+      "text": "Reykjavik är världens nordligaste huvudstad i ett självständigt land.",
       "correct": 0
     },
     {
