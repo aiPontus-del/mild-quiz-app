@@ -1,4 +1,4 @@
-# Överlämning: Mild Quiz
+# Överlämning: Quizz & Shout
 
 Det här är en fristående överlämning till den AI eller utvecklare som tar över Mild Quiz.
 Läs hela filen innan du ändrar något. Uppgifterna är kontrollerade mot koden den 21 december 2026.
@@ -7,7 +7,8 @@ Projektägaren heter Pontus och skriver svenska. Gränssnittet är också på sv
 
 ## Vad det är
 
-Mild Quiz är ett livequiz i Kahoot-stil med Milds formgivning. Värden visar `/host` på en
+Quizz & Shout (tidigare Mild Quiz) är ett livequiz i Kahoot-stil med eget namn och utseende. Namnet och
+färgerna står i `lib/brand.js`. Repot, tjänsten på Render och adressen heter fortfarande mild-quiz. Värden visar `/host` på en
 storbild, spelarna går med från mobilen med PIN eller QR-kod, utan inloggning. Quiz skapas och
 redigeras i `/admin`.
 
@@ -70,6 +71,7 @@ lib/quizzes-fs.js      Läser, validerar, sparar och raderar quiz
 lib/admin-auth.js      Lösenordskontroll för quiz-API:t
 lib/video.js           Känner igen videolänkar som inte går att spela
 lib/map.js             Kartans områden, projektion och avstånd (delas av server och webbläsare)
+lib/brand.js           Spelets namn och färger, ändras här
 lib/game.js            Svarsformernas färger (poängfunktionen här används inte)
 lib/socketClient.js    Webbläsarens Socket.IO-anslutning
 lib/sound.js           Ljud och musik med WebAudio, inga ljudfiler

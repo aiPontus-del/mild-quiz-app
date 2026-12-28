@@ -1,44 +1,50 @@
-:root{
-  --bg:#E9E7E0; --ink:#161616; --header:#101010;
-  --accent:#00BFA5; --accent-bright:#00FFD1; --accent-dim:#00A58F;
-  --coral:#EF5350; --blue:#3FA4F5; --amber:#FFAE38; --green:#00BFA5; --purple:#7E57C2;
-  --card:#ffffff; --soft:#F4F3EF; --mut:#8A887F;
-}
+:root{--ground:#12433A; --cream:#FBEBCB}
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
-body{font-family:'Inter','Euclid Circular A',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
-.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+body{font-family:'Figtree','Trebuchet MS',Helvetica,Arial,sans-serif;background:var(--ground);color:var(--cream);-webkit-font-smoothing:antialiased}
+.mono{font-variant-numeric:tabular-nums}
+:focus-visible{outline:4px solid #FFD36B;outline-offset:3px}
 button{font-family:inherit}
 input{font-family:inherit}
-.qz-in input::placeholder{color:rgba(0,0,0,.32)}
+.qz-in input::placeholder{color:rgba(43,21,8,.62)}
 [data-reduce="true"] *{animation-duration:.001ms!important;transition-duration:.001ms!important}
 @keyframes qzPop{0%{transform:scale(.4) translateY(12px);opacity:0}60%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
-@keyframes qzDot{0%{box-shadow:0 0 0 0 rgba(239,83,80,.55)}70%{box-shadow:0 0 0 8px rgba(239,83,80,0)}100%{box-shadow:0 0 0 0 rgba(239,83,80,0)}}
 @keyframes qzRise{0%{transform:translateY(40px);opacity:0}100%{transform:translateY(0);opacity:1}}
 @keyframes qzConfetti{0%{transform:translateY(-10%) rotate(0)}100%{transform:translateY(900%) rotate(700deg)}}
 @keyframes qzBar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @keyframes qzBlink{0%,100%{opacity:.25}50%{opacity:1}}
-@keyframes qzBump{0%{transform:scale(1)}40%{transform:scale(1.3);color:var(--accent-dim)}100%{transform:scale(1)}}
+@keyframes qzBump{0%{transform:scale(1)}40%{transform:scale(1.3)}100%{transform:scale(1)}}
 @keyframes qzBreathe{0%,100%{transform:scale(1)}50%{transform:scale(1.02)}}
 @keyframes qzNudge{0%{transform:scale(1)}50%{transform:scale(1.025)}100%{transform:scale(1)}}
 @keyframes qzWiggle{0%,100%{transform:rotate(0)}25%{transform:rotate(-8deg)}55%{transform:rotate(7deg)}80%{transform:rotate(-3deg)}}
 .qz-press{transition:transform .12s ease}
-.qz-press:active{transform:scale(.95)}
+.qz-press:active{transform:scale(.97)}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}}
 
+/* Host view: drawn for 1280 x 720 and scaled to the screen. One --u is one pixel in the drawing. */
+.qz-host{--u:max(.62px,min(calc(100vw / 1280),calc(100vh / 720)));min-height:100vh;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.qz-scroll{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#EFA81C transparent}
+
 /* Player view: a drawn phone on large screens, the whole screen on a real phone */
-.qz-player{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
-.qz-phone{position:relative;width:392px;padding:12px;background:#141414;border-radius:46px;box-shadow:0 44px 90px -34px rgba(0,0,0,.6)}
-.qz-phone::before{content:'';position:absolute;top:14px;left:50%;transform:translateX(-50%);width:120px;height:26px;background:#141414;border-radius:0 0 16px 16px;z-index:5}
-.qz-phone-screen{height:720px;border-radius:36px;overflow:hidden;display:flex;flex-direction:column}
-.qz-answer{flex:1;display:flex;flex-direction:column;padding:40px 16px 16px}
+.qz-player{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:#0B2C26}
+.qz-phone{position:relative;width:392px;padding:12px;background:#2B1508;border-radius:46px;box-shadow:0 44px 90px -34px rgba(0,0,0,.6)}
+.qz-phone-screen{height:720px;border-radius:36px;overflow:hidden auto;display:flex;flex-direction:column}
+.qz-answer{flex:1;display:flex;flex-direction:column;padding:24px 16px 16px}
+.qz-hero{position:relative;height:275px;flex:none;overflow:hidden;display:flex;justify-content:center;padding-top:36px}
 @media (max-width:600px),(max-height:600px){
   .qz-player{padding:0;min-height:0}
   .qz-phone{width:100%;padding:0;border-radius:0;box-shadow:none}
-  .qz-phone::before{display:none}
   .qz-phone-screen{height:auto;min-height:100vh;min-height:100dvh;border-radius:0}
   .qz-answer{padding:14px 12px 12px}
 }
+@media (max-height:480px){
+  .qz-hero{height:auto;padding:18px 0 0}
+  .qz-hero .qz-arch{display:none}
+}
+/* The round buttons. The whole square can be tapped, the button in it is as big as fits. */
+.qz-buzz{container-type:size;border:none;background:none;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;touch-action:manipulation;min-height:84px}
+.qz-buzz>span{width:112px;height:112px;width:min(82cqmin,190px);height:min(82cqmin,190px);border-radius:50%;display:flex;align-items:center;justify-content:center;position:relative;transform:translateY(-6px);transition:transform .08s ease,box-shadow .08s ease;box-shadow:0 14px 0 var(--edge),0 14px 0 7px #0B2C26}
+.qz-buzz:active>span,.qz-buzz[aria-pressed="true"]>span{transform:translateY(2px);box-shadow:0 6px 0 var(--edge),0 6px 0 7px #0B2C26}
 /* Rätt ordning: up and down buttons, beside each other when the phone is held sideways */
 .qz-arrows{align-self:stretch;display:flex;flex-direction:column;gap:2px}
 @media (max-height:480px){

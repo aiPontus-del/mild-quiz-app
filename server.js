@@ -22,7 +22,7 @@ const MAP = require('./lib/map');
 const getQuiz = (id) => QZ.get(id);
 const quizMeta = () => QZ.meta();
 
-const PALETTE = ['#EF5350', '#3FA4F5', '#FFAE38', '#00BFA5', '#7E57C2'];
+const PALETTE = ['#C93F23', '#2A6FC0', '#8F5D00', '#8A3B6B', '#7A2413'];
 const newId = () => Math.random().toString(36).slice(2, 9);
 const newToken = () => newId() + newId();
 function makePin(rooms) { let pin; do { pin = String(Math.floor(100000 + Math.random() * 900000)); } while (rooms.has(pin)); return pin; }

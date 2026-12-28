@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { box, project, unproject, clampTo } from '@/lib/map';
+import { C } from '@/lib/brand';
 
 const MAX_SCALE = 14; // screen pixels per map unit, about 1 km per pixel
 let loading = null;
@@ -25,7 +26,7 @@ function useMapData() {
   return data;
 }
 
-export function Pin({ color = '#EF5350', size = 40, children }) {
+export function Pin({ color = C.red, size = 40, children }) {
   return (
     <span style={{ position: 'relative', display: 'block', width: size, height: size * 1.25, filter: 'drop-shadow(0 2px 3px rgba(0,0,0,.4))' }}>
       <svg width={size} height={size * 1.25} viewBox="0 0 40 50" aria-hidden="true">
@@ -129,7 +130,7 @@ export default function WorldMap({ area, marks = [], onPick, fit, line, height, 
     onPick(toPlace(p.x + step[0], p.y + step[1]));
   };
   const handlers = onPick && v ? { onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: up, onKeyDown: key, tabIndex: 0 } : {};
-  const zoomBtn = { width: 46, height: 46, border: 'none', borderRadius: 14, background: '#fff', color: '#161616', fontSize: 26, fontWeight: 700, lineHeight: 1, cursor: 'pointer', boxShadow: '0 2px 8px rgba(0,0,0,.35)', touchAction: 'manipulation' };
+  const zoomBtn = { width: 46, height: 46, border: 'none', borderRadius: 14, background: C.cream, color: C.ink, fontSize: 26, fontWeight: 700, lineHeight: 1, cursor: 'pointer', boxShadow: '0 2px 8px rgba(0,0,0,.35)', touchAction: 'manipulation' };
   const ends = line && v && [toPx(line[0]), toPx(line[1])];
 
   return (
@@ -149,7 +150,7 @@ export default function WorldMap({ area, marks = [], onPick, fit, line, height, 
         )}
         {ends && (
           <svg width={size.w} height={size.h} style={{ position: 'absolute', inset: 0 }} aria-hidden="true">
-            <line x1={ends[0].x} y1={ends[0].y} x2={ends[1].x} y2={ends[1].y} stroke="#161616" strokeWidth="2.5" strokeDasharray="3 7" strokeLinecap="round" />
+            <line x1={ends[0].x} y1={ends[0].y} x2={ends[1].x} y2={ends[1].y} stroke={C.ink} strokeWidth="2.5" strokeDasharray="3 7" strokeLinecap="round" />
           </svg>
         )}
         {v && marks.map((m) => {

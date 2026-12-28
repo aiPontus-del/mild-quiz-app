@@ -2,17 +2,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { videoSite } from '@/lib/video';
 import { AREAS } from '@/lib/map';
+import { BRAND } from '@/lib/brand';
+import { SHAPES, YES_NO } from '@/lib/game';
 import WorldMap, { Pin } from '@/components/WorldMap';
 
-const SHAPE_COLORS = ['#3FA4F5', '#FFAE38', '#EF5350', '#00BFA5'];
 const blankQuestion = () => ({ type: 'single', text: '', choices: ['', '', '', ''], correct: 0, answer: '', min: 0, max: 100, unit: '', area: 'world', lat: '', lon: '', place: '', facts: ['', '', '', ''], timeLimit: 20, image: '', video: '', double: false });
 const blankQuiz = () => ({ id: '', title: '', description: '', questions: [blankQuestion()] });
 
-const label = { fontFamily: "'JetBrains Mono',monospace", fontSize: 11, letterSpacing: '.12em', textTransform: 'uppercase', color: '#9A988E' };
+const label = { fontFamily: 'inherit', fontSize: 11, letterSpacing: '.12em', textTransform: 'uppercase', color: '#6B4A2E' };
 const input = { width: '100%', padding: '10px 12px', borderRadius: 10, border: '1px solid rgba(0,0,0,.14)', fontSize: 15, fontFamily: 'inherit', background: '#fff' };
 const btn = { border: 'none', cursor: 'pointer', borderRadius: 12, padding: '12px 20px', fontSize: 15, fontWeight: 800, fontFamily: 'inherit' };
-const teal = { ...btn, background: 'linear-gradient(180deg,#00C9AC,#00A58F)', color: '#04211c' };
-const ghost = { ...btn, background: '#fff', color: '#161616', border: '1px solid rgba(0,0,0,.14)' };
+const teal = { ...btn, background: '#EFA81C', color: '#2B1508' };
+const ghost = { ...btn, background: '#fff', color: '#2B1508', border: '1px solid rgba(0,0,0,.14)' };
 
 // Shows at once whether the link works on the big screen
 function VideoCheck({ url }) {
@@ -58,8 +59,8 @@ function MapEditor({ q, set }) {
         </label>
       </div>
       <WorldMap area={q.area} height={360} onPick={(p) => { setText(''); set(p); }} label="Karta. Tryck för att markera rätt plats."
-        marks={has ? [{ key: 'facit', lat: Number(q.lat), lon: Number(q.lon), node: <Pin color="#00A58F" size={38} /> }] : []} />
-      <div style={{ fontSize: 13, color: '#6E6C63' }}>
+        marks={has ? [{ key: 'facit', lat: Number(q.lat), lon: Number(q.lon), node: <Pin color="#1B5A4E" size={38} /> }] : []} />
+      <div style={{ fontSize: 13, color: '#6B4A2E' }}>
         {has ? `Rätt plats: ${Number(q.lat).toFixed(3)}, ${Number(q.lon).toFixed(3)}. ` : 'Tryck på kartan där rätt plats är. '}
         Närmast vinner, och alla får poäng efter hur nära de kom.
       </div>
@@ -129,7 +130,7 @@ export default function AdminPage() {
     const quizzes = list.filter((q) => q.custom).map(({ custom, bundled, ...q }) => q);
     const url = URL.createObjectURL(new Blob([JSON.stringify({ app: 'mild-quiz', quizzes }, null, 2)], { type: 'application/json' }));
     const a = document.createElement('a');
-    a.href = url; a.download = `mild-quiz-${new Date().toLocaleDateString('sv-SE')}.json`; a.click();
+    a.href = url; a.download = `${BRAND.file}-${new Date().toLocaleDateString('sv-SE')}.json`; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
     setError(''); setInfo(`Säkerhetskopian innehåller ${quizzes.length} quiz.`);
   }
@@ -138,7 +139,7 @@ export default function AdminPage() {
     setError(''); setInfo('');
     let quizzes;
     try { quizzes = JSON.parse(await file.text()).quizzes; } catch (e) {}
-    if (!Array.isArray(quizzes)) { setError('Filen är inte en säkerhetskopia från Mild Quiz.'); return; }
+    if (!Array.isArray(quizzes)) { setError('Filen är inte en säkerhetskopia av quiz.'); return; }
     let added = 0, kept = 0; const failed = [];
     setSaving(true);
     for (const q of quizzes) {
@@ -273,11 +274,11 @@ export default function AdminPage() {
   });
 
   return (
-    <div style={{ minHeight: '100vh', background: '#E9E7E0', color: '#161616' }}>
-      <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, padding: '14px 22px', background: '#101010', flexWrap: 'wrap' }}>
+    <div style={{ minHeight: '100vh', background: '#FBEBCB', color: '#2B1508' }}>
+      <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, padding: '14px 22px', background: '#12433A', flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <span style={{ color: '#fff', fontWeight: 900, fontSize: 18 }}>Mild Quiz</span>
-          <span style={{ ...label, color: '#00FFD1' }}>Admin · quizhanterare</span>
+          <span style={{ color: '#fff', fontWeight: 900, fontSize: 18 }}>{BRAND.name}</span>
+          <span style={{ ...label, color: '#FFD36B' }}>Admin · quizhanterare</span>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           {pw && !needAuth && <button onClick={logout} style={{ ...ghost, padding: '8px 14px', fontSize: 13 }}>Logga ut</button>}
@@ -290,7 +291,7 @@ export default function AdminPage() {
           <div style={{ maxWidth: 400, margin: '60px auto 0', background: '#fff', borderRadius: 16, padding: 26, border: '1px solid rgba(0,0,0,.06)', textAlign: 'center' }}>
             <div style={{ fontSize: 34, marginBottom: 8 }}>🔒</div>
             <h1 style={{ fontSize: 20, fontWeight: 900, margin: '0 0 6px' }}>Admin är låst</h1>
-            <p style={{ fontSize: 14, color: '#6E6C63', margin: '0 0 16px' }}>Ange lösenordet för att hantera quiz.</p>
+            <p style={{ fontSize: 14, color: '#6B4A2E', margin: '0 0 16px' }}>Ange lösenordet för att hantera quiz.</p>
             <input type="password" autoFocus value={pwInput} onChange={(e) => setPwInput(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && tryLogin()}
               style={{ ...input, textAlign: 'center', marginBottom: 10 }} placeholder="Lösenord" />
@@ -359,7 +360,7 @@ export default function AdminPage() {
             {editing.questions.map((q, i) => (
               <div key={i} style={{ background: '#fff', borderRadius: 14, padding: 18, marginBottom: 12, border: '1px solid rgba(0,0,0,.06)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                  <div style={{ ...label, color: '#00A58F' }}>Fråga {i + 1}</div>
+                  <div style={{ ...label, color: '#1B5A4E' }}>Fråga {i + 1}</div>
                   <div style={{ display: 'flex', gap: 6 }}>
                     <button style={{ ...ghost, padding: '4px 10px', fontSize: 13 }} onClick={() => moveQ(i, -1)}>↑</button>
                     <button style={{ ...ghost, padding: '4px 10px', fontSize: 13 }} onClick={() => moveQ(i, 1)}>↓</button>
@@ -392,7 +393,7 @@ export default function AdminPage() {
                   <MapEditor q={q} set={(patch) => setQ(i, patch)} />
                 ) : q.type === 'order' ? (
                   <div style={{ display: 'grid', gap: 8 }}>
-                    <div style={{ fontSize: 13, color: '#6E6C63' }}>Skriv sakerna i rätt ordning, den första överst. Spelarna får dem blandade. Årtalet eller siffran till höger är valfri och visas med svaret.</div>
+                    <div style={{ fontSize: 13, color: '#6B4A2E' }}>Skriv sakerna i rätt ordning, den första överst. Spelarna får dem blandade. Årtalet eller siffran till höger är valfri och visas med svaret.</div>
                     {q.choices.map((c, ci) => (
                       <div key={ci} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                         <span style={{ ...label, width: 16, fontSize: 14 }}>{ci + 1}</span>
@@ -419,14 +420,14 @@ export default function AdminPage() {
                       <div style={label}>Enhet (valfritt)</div>
                       <input style={input} value={q.unit} onChange={(e) => setQ(i, { unit: e.target.value })} placeholder="år, km, kg…" />
                     </label>
-                    <div style={{ flexBasis: '100%', fontSize: 12, color: '#9A988E' }}>
+                    <div style={{ flexBasis: '100%', fontSize: 12, color: '#6B4A2E' }}>
                       Spelarna gissar med ett reglage mellan min och max. Närmast vinner; alla får poäng efter hur nära de kom.
                     </div>
                   </div>
                 ) : q.type === 'truefalse' ? (
                   <div style={{ display: 'flex', gap: 10 }}>
                     {['Sant', 'Falskt'].map((lbl, ci) => (
-                      <label key={ci} style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', borderRadius: 10, color: '#fff', fontWeight: 700, cursor: 'pointer', background: ci === 0 ? '#00BFA5' : '#EF5350', opacity: q.correct === ci ? 1 : .55 }}>
+                      <label key={ci} style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', borderRadius: 10, color: '#fff', fontWeight: 700, cursor: 'pointer', background: YES_NO[ci].color, opacity: q.correct === ci ? 1 : .55 }}>
                         <input type="radio" name={`c${i}`} checked={q.correct === ci} onChange={() => setQ(i, { correct: ci })} /> {lbl}
                       </label>
                     ))}
@@ -437,9 +438,9 @@ export default function AdminPage() {
                       const checked = q.type === 'multi' ? (Array.isArray(q.correct) && q.correct.includes(ci)) : q.correct === ci;
                       return (
                         <div key={ci} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                          <span style={{ width: 16, height: 16, borderRadius: 4, background: SHAPE_COLORS[ci], flex: 'none' }} />
+                          <span style={{ width: 16, height: 16, borderRadius: 4, background: SHAPES[ci].color, border: '1px solid rgba(0,0,0,.25)', flex: 'none' }} />
                           <input style={{ ...input, flex: 1 }} value={c} onChange={(e) => setChoice(i, ci, e.target.value)} placeholder={`Alternativ ${ci + 1}`} />
-                          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: checked ? '#00A58F' : '#9A988E', fontWeight: 700, whiteSpace: 'nowrap' }}>
+                          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: checked ? '#1B5A4E' : '#6B4A2E', fontWeight: 700, whiteSpace: 'nowrap' }}>
                             {q.type === 'multi'
                               ? <input type="checkbox" checked={checked} onChange={() => toggleMulti(i, ci)} />
                               : <input type="radio" name={`c${i}`} checked={checked} onChange={() => setQ(i, { correct: ci })} />}
