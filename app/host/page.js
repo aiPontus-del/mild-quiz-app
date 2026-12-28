@@ -4,26 +4,28 @@ import QRCode from 'qrcode';
 import { getSocket } from '@/lib/socketClient';
 import { Sound } from '@/lib/sound';
 import { loadMap } from '@/components/WorldMap';
+import { Logo, u } from '@/components/ui';
+import { BRAND, C, DISPLAY } from '@/lib/brand';
 import { HostLobby, HostCountdown, HostPreview, HostQuestion, HostResults, HostWinner } from '@/components/Host';
 
-const iconBtn = { border: '1px solid rgba(0,0,0,.12)', background: '#fff', borderRadius: 999, width: 42, height: 42, fontSize: 18, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' };
+const iconBtn = { border: 'none', background: C.cream, color: C.ink, borderRadius: 999, width: u(44), height: u(44), minWidth: 36, minHeight: 36, fontSize: u(20), cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' };
 
 function ControlsMenu({ paused, onPause, onUnpause, onSkip, onReveal, onEnd }) {
   const [open, setOpen] = useState(false);
-  const item = { display: 'flex', alignItems: 'center', gap: 8, width: '100%', textAlign: 'left', border: 'none', background: 'transparent', padding: '10px 12px', fontSize: 14, fontWeight: 600, cursor: 'pointer', borderRadius: 9, fontFamily: 'inherit', color: '#161616' };
+  const item = { display: 'flex', alignItems: 'center', gap: 8, width: '100%', textAlign: 'left', border: 'none', background: 'transparent', padding: '10px 12px', fontSize: 14, fontWeight: 600, cursor: 'pointer', borderRadius: 9, fontFamily: 'inherit', color: C.ink };
   const act = (fn) => { setOpen(false); fn(); };
   return (
     <div style={{ position: 'relative' }}>
-      <button onClick={() => setOpen((o) => !o)} aria-label="Värdkontroller" title="Värdkontroller" style={{ ...iconBtn, background: open ? '#161616' : '#fff', color: open ? '#fff' : '#161616' }}>⋯</button>
+      <button onClick={() => setOpen((o) => !o)} aria-label="Värdkontroller" title="Värdkontroller" style={{ ...iconBtn, background: open ? C.mustard : C.cream }}>⋯</button>
       {open && (
         <>
           <div onClick={() => setOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 25 }} />
-          <div style={{ position: 'absolute', right: 0, top: 50, zIndex: 26, background: '#fff', borderRadius: 14, boxShadow: '0 18px 50px -20px rgba(0,0,0,.45)', border: '1px solid rgba(0,0,0,.08)', padding: 6, minWidth: 210 }}>
+          <div style={{ position: 'absolute', right: 0, top: 'calc(100% + 8px)', zIndex: 26, background: C.cream, borderRadius: 14, boxShadow: '0 18px 50px -20px rgba(0,0,0,.45)', border: '1px solid rgba(0,0,0,.08)', padding: 6, minWidth: 210 }}>
             <button style={item} onClick={() => act(paused ? onUnpause : onPause)}>{paused ? '▶ Återuppta' : '⏸ Pausa'}</button>
             <button style={item} onClick={() => act(onReveal)}>➡ Visa svar</button>
             <button style={item} onClick={() => act(onSkip)}>⏭ Hoppa över</button>
             <div style={{ height: 1, background: 'rgba(0,0,0,.08)', margin: '4px 6px' }} />
-            <button style={{ ...item, color: '#C62828' }} onClick={() => act(onEnd)}>⏹ Avsluta spelet</button>
+            <button style={{ ...item, color: C.red }} onClick={() => act(onEnd)}>⏹ Avsluta spelet</button>
           </div>
         </>
       )}
@@ -166,17 +168,19 @@ export default function HostPage() {
 
   if (moved) {
     return (
-      <main style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, padding: 36, textAlign: 'center' }}>
-        <h1 style={{ fontSize: 34, fontWeight: 900, margin: 0 }}>Spelet visas i en annan flik</h1>
-        <p style={{ fontSize: 18, color: '#6E6C63', margin: 0 }}>Stänger du den andra fliken fortsätter spelet här.</p>
-        <button onClick={() => resume(false)} style={{ border: 'none', cursor: 'pointer', background: 'linear-gradient(180deg,#00C9AC,#00A58F)', color: '#04211c', borderRadius: 16, padding: '16px 26px', fontSize: 18, fontWeight: 800, marginTop: 8 }}>Visa spelet här</button>
+      <main className="qz-host" style={{ alignItems: 'center', justifyContent: 'center', gap: 18, padding: 36, textAlign: 'center' }}>
+        <Logo size={64} />
+        <h1 style={{ fontSize: 34, fontWeight: 800, margin: '18px 0 0' }}>Spelet visas i en annan flik</h1>
+        <p style={{ fontSize: 20, margin: 0 }}>Stänger du den andra fliken fortsätter spelet här.</p>
+        <button onClick={() => resume(false)} style={{ border: 'none', cursor: 'pointer', background: C.mustard, color: C.ink, borderRadius: 16, padding: '16px 26px', fontSize: 20, fontFamily: DISPLAY, boxShadow: `0 6px 0 ${C.mustardDark}` }}>Visa spelet här</button>
       </main>
     );
   }
 
   return (
-    <main style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 36, position: 'relative', background: 'radial-gradient(1000px 680px at 10% 4%, rgba(0,201,172,.20), transparent 58%), radial-gradient(900px 620px at 92% 96%, rgba(255,174,56,.16), transparent 58%), radial-gradient(760px 560px at 95% 6%, rgba(63,164,245,.14), transparent 60%), radial-gradient(700px 520px at 4% 92%, rgba(126,87,194,.12), transparent 60%), #ECEAE3' }}>
-      <div style={{ position: 'fixed', top: 16, right: 16, zIndex: 20, display: 'flex', gap: 8 }}>
+    <main className="qz-host">
+      {phase !== 'lobby' && phase !== 'winner' && <div style={{ position: 'absolute', zIndex: 5, left: u(48), top: u(26), fontFamily: DISPLAY, fontSize: u(26), lineHeight: 1 }}>{BRAND.name}</div>}
+      <div style={{ position: 'fixed', top: u(16), right: u(24), zIndex: 20, display: 'flex', gap: u(8) }}>
         {inGame && <ControlsMenu paused={paused} onPause={pause} onUnpause={unpause} onSkip={skip} onReveal={reveal} onEnd={endGame} />}
         <button onClick={toggleFs} aria-label="Helskärm" title="Helskärm" style={iconBtn}>{isFs ? '🡼' : '⛶'}</button>
         <button onClick={toggleMute} aria-label="Ljud på/av" title="Ljud på/av" style={iconBtn}>{muted ? '🔇' : '🔊'}</button>

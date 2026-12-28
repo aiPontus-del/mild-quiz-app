@@ -1,6 +1,6 @@
-# Mild Quiz
+# Quizz & Shout
 
-A live, Kahoot-style multiplayer quiz with the Mild brand. One host runs the game on a
+A live, Kahoot-style multiplayer quiz. One host runs the game on a
 big screen; players join from their phones with a game PIN and a nickname — **no login**.
 
 This is the **real multiplayer version**: a Node server (Next.js + Socket.IO) holds the
@@ -111,13 +111,14 @@ mild-quiz-app/
     page.js        player phone view (join → answer → feedback)
     host/page.js   host big-screen view (lobby → questions → winner)
     layout.js      fonts + page shell
-    globals.css    brand tokens, resets, keyframes
+    globals.css    resets, keyframes, host and phone layout
   components/
     Host.js        lobby, countdown, question, results, winner
     Player.js      join, waiting, answer (+ locked), feedback
-    ui.js          shared Card / Phone / Shape / Tag
+    ui.js          shared Logo / Arch / Flips / Phone / Shape
   lib/
-    game.js        scoring + the 4 answer shapes (shared brand bits)
+    brand.js       the name and the colours, change them here
+    game.js        the 4 answer shapes + scoring
     socketClient.js  browser Socket.IO connection
   quizzes/
     *.json         one file per quiz (auto-loaded)

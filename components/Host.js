@@ -1,15 +1,35 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Card, Shape, Tag, Media, DoubleBadge, Avatar } from './ui';
+import { Arch, Avatar, DoubleBadge, Flips, Media, Shape, u } from './ui';
 import WorldMap, { Pin } from './WorldMap';
-import { SHAPES } from '@/lib/game';
+import { SHAPES, YES_NO } from '@/lib/game';
+import { BRAND, C, DISPLAY } from '@/lib/brand';
 
-const accentBtn = {
-  width: '100%', border: 'none', cursor: 'pointer', color: '#04211c',
-  background: 'linear-gradient(180deg,#00C9AC,#00A58F)', borderRadius: 20, padding: 22,
-  fontSize: 21, fontWeight: 800, letterSpacing: '-.01em', boxShadow: '0 16px 32px -14px rgba(0,165,143,.8)',
+const big = { fontFamily: DISPLAY, fontWeight: 400, margin: 0 };
+const button = { ...big, border: 'none', cursor: 'pointer', background: C.mustard, color: C.ink, borderRadius: u(18), boxShadow: `0 ${u(8)} 0 ${C.mustardDark}`, whiteSpace: 'nowrap' };
+const quiet = { border: `2px solid ${C.cream}`, background: C.ground, color: C.cream, borderRadius: 999, padding: `${u(7)} ${u(16)}`, fontSize: u(17), fontWeight: 700, cursor: 'pointer', textDecoration: 'none', whiteSpace: 'nowrap', lineHeight: 1.2 };
+const card = { background: C.cream, color: C.ink };
+// Long texts get smaller letters: sizes for up to the given number of characters.
+// width is the room for the text, so that the longest word fits on one row.
+const fit = (text, sizes, width) => {
+  const t = String(text || '');
+  const size = (sizes.find(([max]) => t.length <= max) || sizes[sizes.length - 1])[1];
+  const longest = Math.max(1, ...t.split(/[\s-]+/).map((w) => w.length));
+  return u(width ? Math.min(size, Math.floor(width / (longest * 0.74))) : size);
 };
-const ctrlBtn = { border: '1px solid rgba(0,0,0,.14)', background: '#fff', color: '#161616', borderRadius: 999, padding: '11px 18px', fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' };
+
+// Everything between the row with the name and the lower edge
+function Stage({ children, style }) {
+  return <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: `${u(76)} ${u(48)} ${u(36)}`, position: 'relative', ...style }}>{children}</div>;
+}
+function Band({ children, style }) {
+  return <div style={{ background: C.maroon, padding: `${u(14)} ${u(48)}`, display: 'flex', alignItems: 'center', gap: u(32), position: 'relative', ...style }}>{children}</div>;
+}
+// The question in a frame like an old TV
+function Screen({ children, style }) {
+  return <div style={{ ...card, border: `${u(14)} solid ${C.mustard}`, borderRadius: u(52), padding: `${u(26)} ${u(36)}`, display: 'flex', flexDirection: 'column', gap: u(16), minWidth: 0, ...style }}>{children}</div>;
+}
+const Paused = () => <span role="status" style={{ background: C.red, color: '#fff', borderRadius: 999, padding: '.35em .8em', fontSize: u(18), fontWeight: 800 }}>Pausad</span>;
 
 function CopyLinkButton({ pin }) {
   const [copied, setCopied] = useState(false);
@@ -18,26 +38,18 @@ function CopyLinkButton({ pin }) {
     const link = `${window.location.origin}/?pin=${pin}`;
     if (navigator.clipboard) navigator.clipboard.writeText(link).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => {});
   };
-  return (
-    <button onClick={copy} className="mono" style={{ alignSelf: 'flex-start', border: '1px solid rgba(255,255,255,.4)', background: 'rgba(255,255,255,.14)', color: '#fff', borderRadius: 999, padding: '8px 14px', fontSize: 11, letterSpacing: '.08em', textTransform: 'uppercase', cursor: 'pointer' }}>
-      {copied ? '✓ Kopierad' : 'Kopiera join-länk'}
-    </button>
-  );
+  return <button onClick={copy} style={quiet}>{copied ? '✓ Kopierad' : 'Kopiera länk'}</button>;
 }
 
 function OptionTile({ i, text, type }) {
-  const enter = { animation: 'qzRise .38s ease both', animationDelay: `${i * 70}ms` };
-  if (type === 'truefalse') {
-    const yes = i === 0;
-    return (
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14, padding: '22px 24px', borderRadius: 20, background: yes ? '#00BFA5' : '#EF5350', color: '#fff', fontSize: 26, fontWeight: 800, ...enter }}>
-        <span style={{ fontSize: 30 }}>{yes ? '✓' : '✕'}</span>{text}
-      </div>
-    );
-  }
+  const tf = type === 'truefalse';
+  const s = tf ? YES_NO[i] : SHAPES[i];
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 18, padding: '22px 24px', borderRadius: 20, background: SHAPES[i].color, color: SHAPES[i].dark ? '#3a2600' : '#fff', fontSize: 22, fontWeight: 700, ...enter }}>
-      <Shape index={i} size={36} />{text}
+    <div style={{ flex: 1, display: 'flex', alignItems: 'center', borderRadius: u(18), overflow: 'hidden', background: s.color, color: s.fg, minHeight: u(84), animation: 'qzRise .38s ease both', animationDelay: `${i * 70}ms` }}>
+      <div style={{ width: u(108), flex: 'none', alignSelf: 'stretch', background: 'rgba(0,0,0,.16)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: u(60), fontWeight: 800 }}>
+        {tf ? s.mark : <Shape index={i} size={u(64)} />}
+      </div>
+      <span style={{ ...big, flex: 1, minWidth: 0, padding: `${u(10)} ${u(24)}`, fontSize: fit(text, [[12, 42], [24, 32], [44, 26], [999, 21]], 352), lineHeight: 1.15, overflowWrap: 'anywhere' }}>{text}</span>
     </div>
   );
 }
@@ -58,8 +70,8 @@ function BlurredImage({ src, endsAt, timeLimit, paused, max }) {
   if (err) return <Media image={src} max={max} />;
   const blur = 70 * Math.pow(Math.max(0, (left - 0.1) / 0.9), 1.6);
   return (
-    <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 18 }}>
-      <div style={{ overflow: 'hidden', borderRadius: 18, background: '#D9D6CC', maxWidth: '100%' }}>
+    <div style={{ display: 'flex', justifyContent: 'center' }}>
+      <div style={{ overflow: 'hidden', borderRadius: 18, background: '#F0D9AC', maxWidth: '100%' }}>
         <img src={src} alt="Suddig bild" onError={() => setErr(true)} style={{ display: 'block', height: max, maxWidth: '100%', objectFit: 'cover', filter: blur > 0.2 ? `blur(${blur.toFixed(1)}px)` : 'none', transition: 'filter .25s linear' }} />
       </div>
     </div>
@@ -69,7 +81,7 @@ function BlurredImage({ src, endsAt, timeLimit, paused, max }) {
 // Everybody's pin and the right place. Names only on the closest, or it gets crowded:
 // three in a small group, otherwise just the winner.
 function MapResults({ area, answer, place, guesses }) {
-  const tag = { background: '#fff', color: '#161616', borderRadius: 8, padding: '2px 8px', fontSize: 13, fontWeight: 800, whiteSpace: 'nowrap', boxShadow: '0 1px 4px rgba(0,0,0,.3)' };
+  const tag = { background: C.cream, color: C.ink, borderRadius: 8, padding: '2px 8px', fontSize: u(16), fontWeight: 800, whiteSpace: 'nowrap', boxShadow: '0 1px 4px rgba(0,0,0,.3)' };
   const stack = { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 };
   const marks = guesses.map((g, i) => ({
     key: g.id, lat: g.guess.lat, lon: g.guess.lon, z: 200 - i,
@@ -84,40 +96,36 @@ function MapResults({ area, answer, place, guesses }) {
     key: 'facit', ...answer, z: 300,
     node: (
       <div style={{ position: 'relative', width: 26, height: 26, transform: 'translateY(50%)' }}>
-        <div style={{ width: 26, height: 26, borderRadius: '50%', background: '#00A58F', border: '4px solid #fff', boxShadow: '0 0 0 3px #161616', animation: 'qzPop .5s ease both' }} />
-        <span style={{ ...tag, position: 'absolute', top: 34, left: '50%', transform: 'translateX(-50%)', background: '#161616', color: '#fff', fontSize: 15 }}>{place || 'Rätt plats'}</span>
+        <div style={{ width: 26, height: 26, borderRadius: '50%', background: C.mustard, border: `4px solid ${C.cream}`, boxShadow: `0 0 0 3px ${C.ink}`, animation: 'qzPop .5s ease both' }} />
+        <span style={{ ...tag, position: 'absolute', top: 34, left: '50%', transform: 'translateX(-50%)', background: C.ink, color: C.cream, fontSize: u(18) }}>{place || 'Rätt plats'}</span>
       </div>
     ),
   });
-  return <WorldMap area={area} marks={marks} fit line={guesses[0] && [guesses[0].guess, answer]} height={400} label="Karta med allas pins och rätt plats" />;
+  return <WorldMap area={area} marks={marks} fit line={guesses[0] && [guesses[0].guess, answer]} height={u(365)} label="Karta med allas pins och rätt plats" />;
 }
 
-function GuessList({ guesses, show }) {
+const guessText = (g, unit) => `${g.guess}${unit ? ` ${unit}` : ''}`;
+function GuessRow({ g, first, children, delay = 0 }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      {guesses.slice(0, 5).map((g, i) => (
-        <div key={g.id} style={{ display: 'flex', alignItems: 'center', gap: 10, background: i === 0 ? 'rgba(0,191,165,.12)' : '#F4F3EF', borderRadius: 12, padding: '8px 14px', animation: 'qzRise .35s ease both', animationDelay: `${i * 80}ms` }}>
-          {i === 0 && <span style={{ fontSize: 16 }}>🎯</span>}
-          <Avatar avatar={g.avatar} initial={g.initial} color={g.color} size={26} />
-          <span style={{ flex: 1, fontWeight: 600, fontSize: 14 }}>{g.name}</span>
-          {show(g)}
-        </div>
-      ))}
-      {guesses.length === 0 && <p className="mono" style={{ color: '#9A988E', fontSize: 13, textAlign: 'center' }}>Inga gissningar hann in…</p>}
+    <div style={{ display: 'flex', alignItems: 'center', gap: u(12), background: first ? C.mustard : C.cream, color: C.ink, borderRadius: u(14), padding: `${u(8)} ${u(16)}`, fontSize: u(22), fontWeight: 700, minWidth: 0, animation: 'qzRise .35s ease both', animationDelay: `${delay}ms` }}>
+      {first && <span aria-hidden="true">🎯</span>}
+      <Avatar avatar={g.avatar} initial={g.initial} color={g.color} size={u(34)} />
+      {children}
     </div>
   );
 }
+const oneLine = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
 
 function OrderResults({ question, distribution }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <span className="mono" style={{ fontSize: 11, letterSpacing: '.14em', textTransform: 'uppercase', color: '#6E6C63' }}>Rätt ordning</span>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: u(12) }}>
+      <span style={{ fontSize: u(24), fontWeight: 800 }}>Rätt ordning</span>
       {question.correct.map((c, i) => (
-        <div key={c} style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '14px 18px', borderRadius: 16, background: SHAPES[c].color, color: SHAPES[c].dark ? '#3a2600' : '#fff', fontWeight: 700, animation: 'qzRise .4s ease both', animationDelay: `${i * 250}ms` }}>
-          <span className="mono" style={{ fontSize: 22 }}>{i + 1}</span>
-          <span style={{ flex: 1, fontSize: 19 }}>{question.choices[c]}</span>
-          {question.facts && question.facts[i] && <span className="mono" style={{ fontSize: 19 }}>{question.facts[i]}</span>}
-          <span className="mono" style={{ fontSize: 13, background: 'rgba(0,0,0,.18)', borderRadius: 999, padding: '4px 10px' }}>{distribution[i]} rätt</span>
+        <div key={c} style={{ display: 'flex', alignItems: 'center', gap: u(18), padding: `${u(14)} ${u(22)}`, borderRadius: u(16), background: SHAPES[c].color, color: SHAPES[c].fg, animation: 'qzRise .4s ease both', animationDelay: `${i * 250}ms` }}>
+          <span style={{ ...big, fontSize: u(32) }}>{i + 1}</span>
+          <span style={{ flex: 1, fontSize: u(25), fontWeight: 800, lineHeight: 1.15 }}>{question.choices[c]}</span>
+          {question.facts && question.facts[i] && <span style={{ ...big, fontSize: u(26) }}>{question.facts[i]}</span>}
+          <span style={{ fontSize: u(19), fontWeight: 700, background: 'rgba(0,0,0,.18)', borderRadius: 999, padding: `${u(4)} ${u(12)}`, whiteSpace: 'nowrap' }}>{distribution[i]} rätt</span>
         </div>
       ))}
     </div>
@@ -125,278 +133,296 @@ function OrderResults({ question, distribution }) {
 }
 
 export function HostLobby({ pin, joinUrl, players, quiz, quizzes, notice, onPickQuiz, onStart, qr }) {
+  const n = players.length;
+  const ready = n > 0 && quiz.id;
+  const s = n <= 8 ? 30 : n <= 16 ? 24 : n <= 28 ? 18 : 15;
   return (
-    <Card>
-      <div style={{ padding: '34px 38px 38px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
-            <span style={{ width: 9, height: 9, borderRadius: '50%', background: '#EF5350', animation: 'qzDot 1.5s infinite' }} />
-            <Tag>Live lobby</Tag>
-          </span>
-          <span className="mono" style={{ fontSize: 13, color: '#6E6C63' }}>
-            <strong style={{ color: '#161616', fontSize: 16 }}>{players.length}</strong> spelare inne
-          </span>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18 }}>
-          <span className="mono" style={{ fontSize: 11, color: '#9A988E', textTransform: 'uppercase', letterSpacing: '.14em' }}>Quiz:</span>
-          <select value={quiz.id} onChange={(e) => onPickQuiz(e.target.value)}
-            style={{ fontFamily: 'inherit', fontWeight: 700, fontSize: 15, padding: '8px 12px', borderRadius: 12, border: '1px solid rgba(0,0,0,.12)', background: '#fff', cursor: 'pointer' }}>
-            {!quiz.id && <option value="">Välj quiz…</option>}
-            {quizzes.map((q) => <option key={q.id} value={q.id}>{q.title} · {q.count ?? (q.questions && q.questions.length)} frågor</option>)}
-          </select>
-          <a href="/admin" target="mild-admin" style={{ marginLeft: 'auto', fontFamily: "'JetBrains Mono',monospace", fontSize: 11, letterSpacing: '.1em', textTransform: 'uppercase', color: '#00A58F', textDecoration: 'none' }}>✎ Skapa / redigera quiz</a>
-        </div>
-
-        {notice && <div role="alert" style={{ background: '#FDE7E7', color: '#C62828', borderRadius: 14, padding: '14px 18px', marginBottom: 18, fontSize: 18, fontWeight: 700 }}>{notice}</div>}
-
-        <div style={{ display: 'grid', gridTemplateColumns: '360px 1fr', gap: 22 }}>
-          <div style={{ background: 'linear-gradient(158deg,#00C9AC,#00997F)', borderRadius: 24, padding: 30, color: '#fff', display: 'flex', flexDirection: 'column', gap: 22 }}>
-            <div>
-              <div className="mono" style={{ fontSize: 11, letterSpacing: '.16em', textTransform: 'uppercase', opacity: .8, marginBottom: 4 }}>Spel-PIN</div>
-              <div className="mono" style={{ fontWeight: 700, fontSize: 48, letterSpacing: '.06em', lineHeight: 1 }}>{pin}</div>
+    <>
+      <div style={{ flex: 1, position: 'relative', overflow: 'hidden', display: 'flex', minHeight: u(470) }}>
+        <Arch r={460} step={45} unit={u} style={{ right: u(-290), bottom: u(-460) }} />
+        <div style={{ position: 'relative', flex: 1, padding: `${u(34)} 0 ${u(24)} ${u(48)}`, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'space-between', gap: u(16) }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: u(18), alignItems: 'flex-start' }}>
+            <h1 style={{ ...big, fontSize: u(64), lineHeight: 1 }}>{BRAND.name}</h1>
+            <div style={{ display: 'flex', gap: u(12), alignItems: 'center' }}>
+              <select aria-label="Välj quiz" value={quiz.id} onChange={(e) => onPickQuiz(e.target.value)}
+                style={{ ...card, fontFamily: 'inherit', fontWeight: 800, fontSize: u(22), padding: `${u(8)} ${u(12)}`, borderRadius: u(12), border: 'none', cursor: 'pointer', width: u(430) }}>
+                {!quiz.id && <option value="">Välj quiz…</option>}
+                {quizzes.map((q) => <option key={q.id} value={q.id}>{q.title}, {q.count ?? (q.questions && q.questions.length)} frågor</option>)}
+              </select>
+              <a href="/admin" target="mild-admin" style={quiet}>Skapa eller redigera</a>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-              <div style={{ width: 108, height: 108, background: '#fff', borderRadius: 16, padding: 8, flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                {qr ? <img src={qr} alt="QR" style={{ width: '100%', height: '100%' }} /> : <span className="mono" style={{ fontSize: 10, color: '#999' }}>…</span>}
-              </div>
-              <div className="mono" style={{ fontSize: 12, lineHeight: 1.5, opacity: .95 }}>Skanna för att<br />gå med direkt<br /><span style={{ opacity: .8 }}>{joinUrl}</span></div>
-            </div>
+          </div>
+          {notice && <div role="alert" style={{ background: C.red, color: '#fff', borderRadius: u(14), padding: `${u(10)} ${u(18)}`, fontSize: u(22), fontWeight: 700 }}>{notice}</div>}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: u(14), alignItems: 'flex-start' }}>
+            <h2 style={{ margin: 0, fontSize: u(32), lineHeight: 1.1, fontWeight: 800 }}>Skriv koden i mobilen</h2>
+            <Flips text={`${pin.slice(0, 3)} ${pin.slice(3)}`} label={`Kod ${pin}`} w={90} unit={u} />
             <CopyLinkButton pin={pin} />
           </div>
-
-          <div style={{ background: '#F4F3EF', borderRadius: 24, padding: 24, display: 'flex', flexDirection: 'column', minHeight: 360 }}>
-            <h2 style={{ fontSize: 24, fontWeight: 800, margin: '0 0 14px' }}>Spelare</h2>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 9, alignContent: 'flex-start', flex: 1, overflow: 'auto' }}>
-              {players.length === 0 && <span className="mono" style={{ fontSize: 13, color: '#9A988E' }}>Väntar på att spelare ansluter…</span>}
-              {players.map((p) => (
-                <div key={p.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: '#fff', border: '1px solid rgba(0,0,0,.05)', borderRadius: 999, padding: '6px 14px 6px 6px', animation: 'qzPop .42s cubic-bezier(.2,1.3,.4,1) both' }}>
-                  <Avatar avatar={p.avatar} initial={p.initial} color={p.color} size={24} />
-                  <span style={{ fontSize: 14, fontWeight: 600 }}>{p.name}</span>
-                </div>
-              ))}
-            </div>
-          </div>
         </div>
-
-        <button onClick={onStart} disabled={players.length === 0 || !quiz.id} style={{ ...accentBtn, marginTop: 22, opacity: players.length === 0 || !quiz.id ? .5 : 1, animation: players.length > 0 ? 'qzBreathe 2.6s ease-in-out infinite' : 'none' }}>
-          Starta spelet →
-        </button>
+        <div style={{ position: 'relative', alignSelf: 'flex-end', width: u(320), marginRight: u(10), paddingBottom: u(18), display: 'flex', flexDirection: 'column', alignItems: 'center', gap: u(12) }}>
+          <div style={{ background: '#fff', borderRadius: u(20), padding: u(10), width: u(222), height: u(222) }}>
+            {qr && <img src={qr} alt="QR-kod för att gå med" style={{ width: '100%', height: '100%', display: 'block', imageRendering: 'pixelated' }} />}
+          </div>
+          <div style={{ fontSize: fit(joinUrl, [[24, 22], [34, 19], [999, 16]]), fontWeight: 800, textAlign: 'center', lineHeight: 1.25, overflowWrap: 'anywhere' }}>Skanna eller gå till<br />{joinUrl}</div>
+        </div>
       </div>
-    </Card>
+      <Band style={{ borderTop: `${u(14)} solid ${C.mustard}`, minHeight: u(226) }}>
+        <div style={{ ...big, fontSize: u(38), lineHeight: 1.1, whiteSpace: 'nowrap' }}>{n} i<br />panelen</div>
+        <div className="qz-scroll" style={{ flex: 1, display: 'flex', flexWrap: 'wrap', gap: u(s / 2.6), maxHeight: u(200), alignContent: 'safe center', padding: u(4) }}>
+          {n === 0 && <span style={{ fontSize: u(26), fontWeight: 600 }}>Väntar på att spelare ansluter…</span>}
+          {players.map((p) => (
+            <div key={p.id} style={{ ...card, display: 'inline-flex', alignItems: 'center', gap: u(s * 0.35), borderRadius: u(s * 0.4), padding: `${u(s * 0.3)} ${u(s * 0.6)} ${u(s * 0.3)} ${u(s * 0.35)}`, fontSize: u(s), fontWeight: 800, lineHeight: 1.2, animation: 'qzPop .42s cubic-bezier(.2,1.3,.4,1) both' }}>
+              <Avatar avatar={p.avatar} initial={p.initial} color={p.color} size={u(s * 1.3)} />
+              {p.name}
+            </div>
+          ))}
+        </div>
+        <button onClick={onStart} disabled={!ready} style={{ ...button, fontSize: u(32), lineHeight: 1.2, height: u(138), padding: `0 ${u(28)}`, opacity: ready ? 1 : .5, animation: n > 0 ? 'qzBreathe 2.6s ease-in-out infinite' : 'none' }}>Starta<br />spelet</button>
+      </Band>
+    </>
   );
 }
 
 export function HostCountdown({ n, paused }) {
   return (
-    <Card wide={1060}>
-      <div style={{ padding: '90px 38px', textAlign: 'center' }}>
-        {paused ? <Tag color="#C62828">Pausad</Tag> : <Tag>Gör dig redo</Tag>}
-        <div style={{ fontSize: 160, fontWeight: 900, color: '#00A58F', lineHeight: 1, marginTop: 16, animation: 'qzPop .4s ease both' }} key={n}>{n}</div>
-        <p style={{ fontSize: 18, color: '#6E6C63', marginTop: 10 }}>Nästa fråga kommer strax…</p>
-      </div>
-    </Card>
+    <div style={{ flex: 1, position: 'relative', overflow: 'hidden', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: u(20) }}>
+      <Arch r={560} step={90} inner={C.ground} unit={u} style={{ left: '50%', top: '50%', transform: 'translate(-50%,-50%)' }} />
+      <div style={{ ...big, position: 'relative', fontSize: u(44) }}>{paused ? 'Pausad' : 'Gör dig redo'}</div>
+      <div key={n} style={{ position: 'relative', animation: 'qzPop .4s ease both' }}><Flips text={n} w={200} unit={u} /></div>
+    </div>
   );
 }
 
 export function HostPreview({ question, qIndex, total, paused, muted }) {
+  const media = question.image || question.video;
   return (
-    <Card>
-      <div style={{ padding: '34px 38px 40px', textAlign: 'center' }}>
-        <div style={{ display: 'flex', justifyContent: 'center', gap: 10, marginBottom: 16 }}>
-          <Tag>Fråga {qIndex + 1} / {total}</Tag>
-          {question.double && <DoubleBadge />}
-          {paused && <Tag color="#C62828">Pausad</Tag>}
+    <Stage>
+      <Screen style={{ flex: 1, textAlign: 'center' }}>
+        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: u(14), fontSize: u(26), fontWeight: 800 }}>
+          <span>Fråga {qIndex + 1} av {total}</span>
+          {question.double && <DoubleBadge size={u(22)} />}
+          {paused && <Paused />}
         </div>
-        {question.type === 'blur' && <BlurredImage src={question.image} max={300} />}
-        <Media image={question.type === 'blur' ? null : question.image} video={question.video} id={question.key} paused={paused} muted={muted} max={300} />
-        <h1 style={{ fontSize: 'clamp(28px,3.6vw,46px)', fontWeight: 800, letterSpacing: '-.025em', lineHeight: 1.12, margin: '6px auto', maxWidth: '20ch' }}>{question.text}</h1>
-        <p className="mono" style={{ color: '#9A988E', marginTop: 18, letterSpacing: '.1em', textTransform: 'uppercase', fontSize: 12 }}>Gör dig redo att svara…</p>
-      </div>
-    </Card>
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: u(22) }}>
+          {question.type === 'blur' && <BlurredImage src={question.image} max={u(280)} />}
+          <Media image={question.type === 'blur' ? null : question.image} video={question.video} id={question.key} paused={paused} muted={muted} max={u(280)} />
+          <h1 style={{ ...big, fontSize: fit(question.text, media ? [[50, 46], [90, 36], [999, 30]] : [[40, 76], [80, 60], [999, 48]]), lineHeight: 1.16, maxWidth: u(1040) }}>{question.text}</h1>
+        </div>
+        <p style={{ margin: 0, fontSize: u(24), fontWeight: 700 }}>Gör dig redo att svara</p>
+      </Screen>
+    </Stage>
   );
 }
 
-export function HostQuestion({ qIndex, total, question, timeLeft, timeLimit, answeredCount, playerCount, paused, muted }) {
-  const circ = 2 * Math.PI * 51;
-  const offset = circ * (1 - timeLeft / timeLimit);
+// The time: a flip card with the seconds, and light bulbs that go out
+function Timer({ timeLeft, timeLimit }) {
+  const lit = Math.ceil((timeLeft / timeLimit) * 20);
+  const hurry = timeLeft <= 5;
   return (
-    <Card>
-      <div style={{ padding: '26px 38px 34px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 20, marginBottom: 14 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span className="mono" style={{ fontSize: 12, letterSpacing: '.14em', textTransform: 'uppercase', color: '#fff', background: '#161616', padding: '9px 16px', borderRadius: 999 }}>
-              Fråga {String(qIndex + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
-            </span>
-            {question.double && <DoubleBadge />}
-            {paused && <Tag color="#C62828">Pausad</Tag>}
-          </div>
-          <span className="mono" style={{ fontSize: 13, color: '#6E6C63' }}>
-            <strong key={answeredCount} style={{ display: 'inline-block', color: '#161616', fontSize: 16, animation: answeredCount > 0 ? 'qzBump .3s ease' : 'none' }}>{answeredCount}</strong> / {playerCount} har svarat
-          </span>
-          <div style={{ position: 'relative', width: 84, height: 84, flex: 'none' }}>
-            <svg width="84" height="84" viewBox="0 0 118 118">
-              <circle cx="59" cy="59" r="51" fill="none" stroke="#EEEBE4" strokeWidth="11" />
-              <circle cx="59" cy="59" r="51" fill="none" stroke={timeLeft <= 5 ? '#EF5350' : '#00BFA5'} strokeWidth="11" strokeLinecap="round" transform="rotate(-90 59 59)" strokeDasharray={circ} strokeDashoffset={offset} style={{ transition: 'stroke-dashoffset .9s linear, stroke .4s ease' }} />
-            </svg>
-            <div key={timeLeft <= 5 ? timeLeft : 'calm'} className="mono" style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24, fontWeight: 700, color: timeLeft <= 5 ? '#C62828' : undefined, animation: timeLeft > 0 && timeLeft <= 5 ? 'qzBump .4s ease' : 'none' }}>{timeLeft}</div>
-          </div>
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+      <span key={hurry ? timeLeft : 'calm'} style={{ animation: hurry && timeLeft > 0 ? 'qzBump .4s ease' : 'none' }}>
+        <Flips text={String(timeLeft).padStart(2, '0')} label={`${timeLeft} sekunder kvar`} w={68} unit={u} />
+      </span>
+      <div aria-hidden="true" style={{ display: 'grid', gridTemplateColumns: 'repeat(10, auto)', gap: u(9) }}>
+        {Array.from({ length: 20 }).map((_, i) => (
+          <span key={i} style={{ width: u(34), height: u(34), borderRadius: '50%', transition: 'background .3s ease', border: `${u(3)} solid ${i < lit ? '#FFF3D0' : '#2F6A5D'}`, background: i >= lit ? C.deep : hurry ? '#F0583A' : C.glow }} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const HOW = { multi: 'Välj alla rätta svar', order: 'Lägg dem i rätt ordning på mobilen', map: 'Sätt din pin på mobilen, närmast vinner', closest: 'Gissa på skalan, närmast vinner' };
+
+export function HostQuestion({ qIndex, total, question, timeLeft, timeLimit, answeredCount, playerCount, paused, muted }) {
+  const { type, unit } = question;
+  const media = question.image || question.video;
+  const end = (v) => <span>{v}{unit ? ` ${unit}` : ''}</span>;
+  return (
+    <Stage>
+      <div style={{ flex: 1, display: 'grid', gridTemplateColumns: 'minmax(0,640fr) minmax(0,508fr)', gap: u(36) }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: u(20), minWidth: 0 }}>
+          <Screen style={{ flex: 1 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: u(10), fontSize: u(24), fontWeight: 800 }}>
+              <span>Fråga {qIndex + 1} av {total}</span>
+              {paused && <Paused />}
+              <span><span key={answeredCount} style={{ display: 'inline-block', animation: answeredCount > 0 ? 'qzBump .3s ease' : 'none' }}>{answeredCount}</span> av {playerCount} svar</span>
+            </div>
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: u(16) }}>
+              {type === 'blur' && <BlurredImage src={question.image} endsAt={question.endsAt} timeLimit={timeLimit} paused={paused} max={u(240)} />}
+              <Media image={type === 'blur' ? null : question.image} video={question.video} id={question.key} paused={paused} muted={muted} max={u(210)} />
+              <h1 style={{ ...big, fontSize: fit(question.text, media ? [[50, 34], [90, 28], [999, 23]] : [[45, 58], [80, 46], [999, 37]], 536), lineHeight: 1.16, overflowWrap: 'break-word' }}>{question.text}</h1>
+            </div>
+            {(HOW[type] || question.double) && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: u(12), flexWrap: 'wrap', fontSize: u(22), fontWeight: 700 }}>
+                {question.double && <DoubleBadge size={u(20)} />}{HOW[type]}
+              </div>
+            )}
+          </Screen>
+          <Timer timeLeft={timeLeft} timeLimit={timeLimit} />
         </div>
 
-        {question.type === 'blur' && <BlurredImage src={question.image} endsAt={question.endsAt} timeLimit={timeLimit} paused={paused} max={340} />}
-        <Media image={question.type === 'blur' ? null : question.image} video={question.video} id={question.key} paused={paused} muted={muted} max={190} />
-        <h1 style={{ fontSize: 'clamp(22px,2.8vw,38px)', fontWeight: 800, letterSpacing: '-.025em', lineHeight: 1.1, textAlign: 'center', margin: '4px auto 14px', maxWidth: '22ch' }}>{question.text}</h1>
-        {question.type === 'multi' && <p className="mono" style={{ textAlign: 'center', color: '#9A988E', fontSize: 12, marginBottom: 14, textTransform: 'uppercase', letterSpacing: '.1em' }}>Välj alla rätta svar</p>}
-        {question.type === 'order' && <p className="mono" style={{ textAlign: 'center', color: '#6E6C63', fontSize: 14, marginBottom: 14 }}>Lägg dem i rätt ordning på mobilen</p>}
-        {question.type === 'map' && <p className="mono" style={{ textAlign: 'center', color: '#6E6C63', fontSize: 14, marginBottom: 14 }}>Sätt din pin på mobilen, närmast vinner</p>}
-
-        {question.type === 'map' ? (
-          <WorldMap area={question.area} height={question.image || question.video ? 280 : 420} label="Karta" />
-        ) : question.type === 'closest' ? (
-          <div style={{ maxWidth: 620, margin: '14px auto 6px', animation: 'qzRise .38s ease both' }}>
-            <p className="mono" style={{ textAlign: 'center', color: '#9A988E', fontSize: 12, textTransform: 'uppercase', letterSpacing: '.1em', marginBottom: 18 }}>
-              Gissa på skalan — närmast vinner
-            </p>
-            <div style={{ height: 16, borderRadius: 8, background: 'linear-gradient(90deg,#3FA4F5,#00BFA5)' }} />
-            <div className="mono" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 20, fontWeight: 700, marginTop: 10 }}>
-              <span>{question.min}{question.unit ? ` ${question.unit}` : ''}</span>
-              <span>{question.max}{question.unit ? ` ${question.unit}` : ''}</span>
+        {type === 'map' ? (
+          <div style={{ display: 'flex', minHeight: u(400) }}><WorldMap area={question.area} label="Karta" /></div>
+        ) : type === 'closest' ? (
+          <div style={{ alignSelf: 'stretch', background: C.mid, borderRadius: u(40), padding: u(40), display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: u(24), animation: 'qzRise .38s ease both' }}>
+            <div aria-hidden="true" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', height: u(120) }}>
+              {Array.from({ length: 11 }).map((_, i) => <span key={i} style={{ width: u(10), borderRadius: u(5), height: i % 5 ? '45%' : '100%', background: i % 5 ? C.cream : C.mustard }} />)}
             </div>
+            <div style={{ height: u(18), borderRadius: 999, background: C.mustard }} />
+            <div style={{ ...big, display: 'flex', justifyContent: 'space-between', gap: u(16), fontSize: fit(`${question.min}${question.max}${unit || ''}${unit || ''}`, [[14, 40], [24, 28], [999, 20]]) }}>{end(question.min)}{end(question.max)}</div>
           </div>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-            {question.choices.map((c, i) => <OptionTile key={i} i={i} text={c} type={question.type} />)}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: u(16), minWidth: 0 }}>
+            {question.choices.map((c, i) => <OptionTile key={i} i={i} text={c} type={type} />)}
           </div>
         )}
-
       </div>
-    </Card>
+    </Stage>
+  );
+}
+
+function ChoiceResults({ question, distribution }) {
+  const max = Math.max(1, ...distribution);
+  const correct = new Set([question.correct].flat());
+  const tf = question.type === 'truefalse';
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: u(12) }}>
+      {question.type === 'blur' && <Media image={question.image} max={u(130)} />}
+      {question.choices.map((c, i) => {
+        const right = correct.has(i);
+        const s = tf ? YES_NO[i] : SHAPES[i];
+        return (
+          <div key={i} style={{ display: 'flex', alignItems: 'stretch', borderRadius: u(16), overflow: 'hidden', background: right ? C.cream : C.mid, color: right ? C.ink : C.cream, animation: right ? 'qzNudge .45s ease .7s both' : undefined }}>
+            <span style={{ width: u(72), flex: 'none', background: s.color, color: s.fg, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: u(38), fontWeight: 800, borderRight: right ? `${u(4)} solid ${C.ink}` : 'none' }}>
+              {tf ? s.mark : <Shape index={i} size={u(42)} />}
+            </span>
+            <div style={{ flex: 1, minWidth: 0, padding: `${u(9)} ${u(20)}` }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: u(12), fontSize: u(25), fontWeight: 800, lineHeight: 1.15, marginBottom: u(6) }}>
+                <span style={{ minWidth: 0 }}>{c}</span>
+                <span style={{ display: 'flex', alignItems: 'center', gap: u(14), flex: 'none' }}>
+                  {right && <span style={{ background: C.ink, color: C.cream, borderRadius: 999, padding: `${u(3)} ${u(14)}`, fontSize: u(20) }}>✓ Rätt</span>}
+                  <span className="mono" style={{ fontSize: u(28) }}>{distribution[i]}</span>
+                </span>
+              </div>
+              <div style={{ height: u(12), borderRadius: u(6), background: right ? C.sand : C.deep, overflow: 'hidden' }}>
+                <div style={{ height: '100%', width: `${(distribution[i] / max) * 100}%`, background: right ? C.mustardDark : C.soft, borderRadius: u(6), transformOrigin: 'left', animation: 'qzBar .6s ease both' }} />
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
 export function HostResults({ question, distribution, leaderboard, onNext, isLast, answer, unit, guesses }) {
-  const max = Math.max(1, ...(distribution && distribution.length ? distribution : [1]));
-  const correctSet = Array.isArray(question.correct) ? new Set(question.correct) : new Set([question.correct]);
-  const isTF = question.type === 'truefalse';
-  const isClosest = question.type === 'closest';
+  const list = guesses || [];
   return (
-    <Card>
-      <div style={{ padding: '32px 38px 36px' }}>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-          <Tag>Resultat</Tag>{question.double && <DoubleBadge />}
+    <>
+      <Stage style={{ paddingBottom: u(16) }}>
+        <div style={{ display: 'flex', gap: u(16), alignItems: 'center', marginBottom: u(14) }}>
+          <h1 style={{ ...big, fontSize: fit(question.text, [[50, 38], [90, 30], [999, 25]]), lineHeight: 1.16 }}>{question.text}</h1>
+          {question.double && <DoubleBadge size={u(20)} />}
         </div>
-        <h2 style={{ fontSize: 26, fontWeight: 800, margin: '8px 0 20px' }}>{question.text}</h2>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 320px', gap: 26 }}>
+        <div style={{ flex: 1, display: 'grid', gridTemplateColumns: `minmax(0,1fr) ${u(380)}`, gap: u(32), alignItems: 'start' }}>
           {question.type === 'map' ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
-              <MapResults area={question.area} answer={answer} place={question.place} guesses={guesses || []} />
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
-                {(guesses || []).slice(0, 3).map((g, i) => (
-                  <div key={g.id} style={{ display: 'flex', alignItems: 'center', gap: 10, background: i === 0 ? 'rgba(0,191,165,.12)' : '#F4F3EF', borderRadius: 12, padding: '8px 12px' }}>
-                    <Avatar avatar={g.avatar} initial={g.initial} color={g.color} size={28} />
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 700, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{i === 0 && '🎯 '}{g.name}</div>
-                      <div className="mono" style={{ fontSize: 13, color: '#6E6C63' }}>{g.dist === 0 ? 'Mitt i prick!' : `${g.dist.toLocaleString('sv-SE')} km`}</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: u(12), minWidth: 0 }}>
+              <MapResults area={question.area} answer={answer} place={question.place} guesses={list} />
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: u(10) }}>
+                {list.slice(0, 3).map((g, i) => (
+                  <GuessRow key={g.id} g={g} first={i === 0}>
+                    <div style={{ minWidth: 0, fontSize: u(20), lineHeight: 1.2 }}>
+                      <div style={oneLine}>{g.name}</div>
+                      <div style={{ fontWeight: 600 }}>{g.dist === 0 ? 'Mitt i prick!' : `${g.dist.toLocaleString('sv-SE')} km`}</div>
                     </div>
-                  </div>
+                  </GuessRow>
                 ))}
               </div>
-              {(!guesses || guesses.length === 0) && <p className="mono" style={{ color: '#6E6C63', fontSize: 14, textAlign: 'center', margin: 0 }}>Ingen hann sätta sin pin…</p>}
+              {list.length === 0 && <p style={{ fontSize: u(22), textAlign: 'center', margin: 0 }}>Ingen hann sätta sin pin…</p>}
             </div>
           ) : question.type === 'order' ? (
             <OrderResults question={question} distribution={distribution} />
-          ) : isClosest ? (
-            <div>
-              <div style={{ textAlign: 'center', marginBottom: 18 }}>
-                <div className="mono" style={{ fontSize: 11, letterSpacing: '.14em', textTransform: 'uppercase', color: '#9A988E' }}>Rätt svar</div>
-                <div className="mono" style={{ fontSize: 56, fontWeight: 700, color: '#00A58F', lineHeight: 1.1, animation: 'qzPop .5s ease both' }}>
-                  {answer}{unit ? <span style={{ fontSize: 24, color: '#9A988E' }}> {unit}</span> : null}
-                </div>
+          ) : question.type === 'closest' ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: u(9) }}>
+              <div style={{ textAlign: 'center', marginBottom: u(8), animation: 'qzPop .5s ease both' }}>
+                <div style={{ fontSize: u(24), fontWeight: 800, marginBottom: u(6) }}>Rätt svar</div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: u(14) }}><Flips text={answer} w={58} unit={u} />{unit && <span style={{ ...big, fontSize: u(34) }}>{unit}</span>}</div>
               </div>
-              <GuessList guesses={guesses || []} show={(g) => (
-                <>
-                  <span className="mono" style={{ fontSize: 14 }}>{g.guess}{unit ? ` ${unit}` : ''}</span>
-                  <span className="mono" style={{ fontSize: 12, color: '#9A988E', width: 70, textAlign: 'right' }}>{g.dist === 0 ? 'prick!' : `${g.dist} ifrån`}</span>
-                </>
-              )} />
+              {list.slice(0, 5).map((g, i) => (
+                <GuessRow key={g.id} g={g} first={i === 0} delay={i * 80}>
+                  <span style={{ ...oneLine, flex: 1 }}>{g.name}</span>
+                  <span className="mono" style={{ whiteSpace: 'nowrap' }}>{guessText(g, unit)}</span>
+                  <span className="mono" style={{ fontWeight: 600, fontSize: u(19), minWidth: u(110), textAlign: 'right', whiteSpace: 'nowrap' }}>{g.dist === 0 ? 'mitt i prick!' : `${g.dist} ifrån`}</span>
+                </GuessRow>
+              ))}
+              {list.length === 0 && <p style={{ fontSize: u(22), textAlign: 'center', margin: 0 }}>Inga gissningar hann in…</p>}
             </div>
           ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {question.type === 'blur' && <Media image={question.image} max={260} />}
-            {question.choices.map((c, i) => {
-              const right = correctSet.has(i);
-              const color = isTF ? (i === 0 ? '#00BFA5' : '#EF5350') : SHAPES[i].color;
-              return (
-                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 14, opacity: right ? 1 : 0.55, animation: right ? 'qzNudge .45s ease .7s both' : undefined }}>
-                  <span style={{ width: 34, height: 34, borderRadius: 9, background: color, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none', color: '#fff', fontWeight: 800 }}>
-                    {isTF ? (i === 0 ? '✓' : '✕') : <Shape index={i} size={20} />}
-                  </span>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 15, fontWeight: 700, marginBottom: 4 }}>
-                      <span>{c} {right && <span style={{ color: '#00A58F' }}>✓ rätt</span>}</span>
-                      <span className="mono" style={{ color: '#6E6C63' }}>{distribution[i]}</span>
-                    </div>
-                    <div style={{ height: 12, borderRadius: 6, background: '#EEEBE4', overflow: 'hidden' }}>
-                      <div style={{ height: '100%', width: `${(distribution[i] / max) * 100}%`, background: right ? '#00BFA5' : 'rgba(0,0,0,.18)', borderRadius: 6, transformOrigin: 'left', animation: 'qzBar .6s ease both' }} />
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+            <ChoiceResults question={question} distribution={distribution} />
           )}
 
-          <div style={{ background: '#F4F3EF', borderRadius: 20, padding: 20, maxHeight: 420, overflowY: 'auto' }}>
-            <h3 style={{ margin: '0 0 12px', fontSize: 16 }}>Topplista</h3>
+          <div className="qz-scroll" style={{ background: C.mid, borderRadius: u(24), padding: `${u(18)} ${u(22)}`, maxHeight: u(425) }}>
+            <h2 style={{ ...big, margin: `0 0 ${u(8)}`, fontSize: u(28) }}>Topplista</h2>
             {leaderboard.map((p, i) => (
-              <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: i < leaderboard.length - 1 ? '1px solid rgba(0,0,0,.06)' : 'none' }}>
-                <span className="mono" style={{ width: 18, color: '#9A988E' }}>{i + 1}</span>
-                <Avatar avatar={p.avatar} initial={p.initial} color={p.color} size={26} />
-                <span style={{ flex: 1, fontWeight: 600, fontSize: 14 }}>{p.name}{p.streak > 1 && <span title="streak" style={{ marginLeft: 6 }}>🔥{p.streak}</span>}</span>
-                <span className="mono" style={{ fontWeight: 700 }}>{p.score}</span>
+              <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: u(10), padding: `${u(8)} 0`, borderTop: i ? `1px solid ${C.ground}` : 'none', fontSize: u(22), fontWeight: 700 }}>
+                <span className="mono" style={{ width: u(28), flex: 'none' }}>{i + 1}</span>
+                <Avatar avatar={p.avatar} initial={p.initial} color={p.color} size={u(32)} />
+                <span style={{ ...oneLine, flex: 1 }}>{p.name}</span>
+                {p.streak > 1 && <span title={`${p.streak} rätt i rad`} style={{ fontSize: u(18), whiteSpace: 'nowrap' }}>🔥{p.streak}</span>}
+                <span className="mono" style={{ fontWeight: 800 }}>{p.score.toLocaleString('sv-SE')}</span>
               </div>
             ))}
           </div>
         </div>
-        <button onClick={onNext} style={{ ...accentBtn, marginTop: 24 }}>{isLast ? 'Visa vinnaren →' : 'Nästa fråga →'}</button>
-      </div>
-    </Card>
+      </Stage>
+      <Band style={{ justifyContent: 'flex-end', paddingBottom: u(20) }}>
+        <button onClick={onNext} style={{ ...button, fontSize: u(28), padding: `${u(11)} ${u(30)}` }}>{isLast ? 'Visa vinnaren' : 'Nästa fråga'}</button>
+      </Band>
+    </>
   );
 }
 
 export function HostWinner({ podium, onRestart, onNewGame }) {
-  const order = [1, 0, 2];
-  const heights = { 0: 150, 1: 110, 2: 86 };
+  const [first] = podium;
+  const place = [
+    { h: 206, bg: C.mustard, fg: C.ink },
+    { h: 174, bg: C.blue, fg: '#fff' },
+    { h: 150, bg: C.red, fg: '#fff' },
+  ];
+  const name = first ? first.name : '';
   return (
-    <Card>
-      <div style={{ padding: '40px 38px 44px', textAlign: 'center', position: 'relative', overflow: 'hidden' }}>
+    <>
+      <div style={{ flex: 1, position: 'relative', overflow: 'hidden', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'space-between', paddingTop: u(150), gap: u(16) }}>
+        <Arch r={820} step={80} unit={u} style={{ left: '50%', bottom: u(-860), transform: 'translateX(-50%)' }} />
         {Array.from({ length: 14 }).map((_, i) => (
-          <span key={i} style={{ position: 'absolute', top: -20, left: `${(i * 7) % 100}%`, width: 8, height: 14, background: ['#EF5350', '#3FA4F5', '#FFAE38', '#00BFA5'][i % 4], animation: `qzConfetti ${2 + (i % 5) * .4}s linear ${i * .15}s infinite` }} />
+          <span key={i} aria-hidden="true" style={{ position: 'absolute', top: -20, left: `${(i * 7) % 100}%`, width: u(12), height: u(20), background: SHAPES[i % 4].color, animation: `qzConfetti ${2 + (i % 5) * .4}s linear ${i * .15}s infinite` }} />
         ))}
-        <Tag>Spelet är slut</Tag>
-        <h1 style={{ fontSize: 44, fontWeight: 900, letterSpacing: '-.03em', margin: '8px 0 30px', animation: 'qzPop .5s ease .95s both' }}>🏆 {podium[0] && podium[0].name} vinner!</h1>
-        <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: 18 }}>
-          {order.map((rank) => {
-            const p = podium[rank];
-            if (!p) return null;
-            const riseDelay = (2 - rank) * 250;
+        <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: u(16) }}>
+          <h1 style={{ ...big, fontSize: fit(name, [[8, 54], [12, 42], [999, 28]]), lineHeight: 1.1, whiteSpace: 'nowrap', animation: 'qzPop .5s ease .95s both' }}>{first ? `${name} tog det!` : 'Spelet är slut'}</h1>
+          {first && (
+            <div style={{ borderRadius: '50%', border: `${u(10)} solid ${C.cream}`, animation: 'qzPop .5s ease .8s both' }}>
+              <Avatar avatar={first.avatar} initial={first.initial} color={first.color} size={u(140)} />
+            </div>
+          )}
+        </div>
+        <div style={{ position: 'relative', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: u(12) }}>
+          {[1, 0, 2].filter((i) => podium[i]).map((i) => {
+            const p = podium[i], s = place[i];
             return (
-              <div key={p.id} style={{ width: 150, animation: 'qzRise .5s ease both', animationDelay: `${riseDelay}ms` }}>
-                <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 8, animation: 'qzPop .45s ease both', animationDelay: `${riseDelay + 280}ms` }}>
-                  <Avatar avatar={p.avatar} initial={p.initial} color={p.color} size={54} />
-                </div>
-                <div style={{ fontWeight: 700 }}>{p.name}</div>
-                <div className="mono" style={{ color: '#6E6C63', marginBottom: 8 }}>{p.score} p</div>
-                <div style={{ height: heights[rank], borderRadius: '12px 12px 0 0', background: rank === 0 ? 'linear-gradient(180deg,#00C9AC,#00A58F)' : '#E0DED6', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', paddingTop: 10, fontWeight: 900, fontSize: 24, color: rank === 0 ? '#fff' : '#9A988E' }}>{rank + 1}</div>
+              <div key={p.id} style={{ width: u(300), height: u(s.h), background: s.bg, color: s.fg, borderRadius: `${u(18)} ${u(18)} 0 0`, padding: `${u(18)} ${u(12)} 0`, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: u(12), animation: 'qzRise .5s ease both', animationDelay: `${(2 - i) * 250}ms` }}>
+                <span style={{ ...big, ...oneLine, maxWidth: '100%', fontSize: fit(p.name, [[8, 36], [12, 28], [999, 21]]), lineHeight: 1.2 }}>{i + 1}. {p.name}</span>
+                <Flips text={p.score.toLocaleString('sv-SE')} label={`${p.score} poäng`} w={42} unit={u} />
               </div>
             );
           })}
         </div>
-        <div style={{ display: 'flex', gap: 12, justifyContent: 'center', marginTop: 30, flexWrap: 'wrap' }}>
-          <button onClick={onRestart} style={{ ...accentBtn, width: 'auto', padding: '16px 26px' }}>Spela igen ↺</button>
-          <button onClick={onNewGame} style={{ ...accentBtn, width: 'auto', padding: '16px 26px', background: '#fff', color: '#161616', border: '1px solid rgba(0,0,0,.14)', boxShadow: 'none' }}>Nytt spel (rensa spelare)</button>
-        </div>
       </div>
-    </Card>
+      <Band style={{ gap: u(14), paddingBottom: u(24) }}>
+        <span style={{ ...big, fontSize: u(30), marginRight: 'auto' }}>{BRAND.name}</span>
+        <button onClick={onNewGame} style={{ ...quiet, background: 'transparent', fontSize: u(22), padding: `${u(13)} ${u(24)}` }}>Nytt spel med nya spelare</button>
+        <button onClick={onRestart} style={{ ...button, fontSize: u(28), padding: `${u(14)} ${u(30)}` }}>Spela igen</button>
+      </Band>
+    </>
   );
 }
