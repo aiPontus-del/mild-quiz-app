@@ -1,0 +1,23 @@
+# Upstash raderar gratisdatabaser som inte används. Det här läser från databasen
+# via sajten två gånger i veckan, så att de egna quizen finns kvar mellan
+# quizkvällarna. Misslyckas körningen når sajten inte databasen.
+name: Håll databasen vid liv
+
+on:
+  schedule:
+    - cron: '17 6 * * 1,4' # måndag och torsdag, UTC
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  databas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Gratisplanen på Render somnar, så första försöken kan misslyckas.
+      - name: Läs från databasen via sajten
+        run: >
+          curl --silent --show-error --fail-with-body --max-time 60
+          --retry 6 --retry-delay 20 --retry-all-errors
+          https://mild-quiz.onrender.com/api/health

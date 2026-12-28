@@ -76,6 +76,7 @@ app/host/page.js       Värdens vy, med components/Host.js
 app/admin/page.js      Quizredigeraren
 app/api/quizzes/       REST-API för quiz
 app/api/ping/          Anropas av värdsidan var femte minut så att servern inte somnar
+app/api/health/        Läser från databasen och svarar 503 om den inte går att nå
 quizzes/*.json         33 medföljande quiz
 tests/spel.test.mjs    Tester
 ```
@@ -159,6 +160,12 @@ Räkna också quizen i `/admin`. Fler än 33 betyder att egna quiz läses in. Ex
 att Redis inte går att nå, eftersom Pontus har egna quiz. Titta i så fall i Upstash, **Data
 Browser**, efter `mq:quizzes`. Finns den är quizen kvar, oavsett vad appen visar.
 
+**Databasen raderas om den inte används.** Upstash tar bort gratisdatabaser efter en tids
+inaktivitet (14 dagar enligt meddelandet i december 2026) men sparar en säkerhetskopia som går att
+återställa till en ny databas. `.github/workflows/databas.yml` anropar därför `/api/health` två
+gånger i veckan. Blir körningen röd under **Actions** når sajten inte databasen. GitHub stänger av
+schemalagda körningar när repot varit orört i 60 dagar. Slå då på den igen under **Actions**.
+
 **Gratisplanen somnar** efter ungefär en kvart utan trafik. Första sidladdningen tar då längre tid.
 Öppna `/host` i god tid före ett spel.
 
@@ -194,7 +201,7 @@ npm test
 Testerna startar en lokal server med låtsas-Redis och spelar riktiga omgångar på ungefär 30
 sekunder. De rör inte produktion. Stäng `npm run dev` först, eftersom båda använder `.next`.
 
-Resultatet ska vara 12 godkända och 0 underkända.
+Resultatet ska vara 14 godkända och 0 underkända.
 
 Testerna täcker servern, inte utseendet. Prova ändringar i gränssnittet med ett värdfönster och
 minst två spelare, varav en på en riktig mobil.
