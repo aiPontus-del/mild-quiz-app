@@ -13,12 +13,6 @@ anslutna spelare.
 - **Slumpat frågeurval** — t.ex. "kör 10 slumpade av 15" per quiz så samma quiz
   håller flera omgångar.
 - **Fler frågetyper** — fritextsvar (tolerant matchning).
-- **Felplatshållare för video** — en trasig videolänk ger idag bara en svart ruta
-  på storbilden; bilder har redan en snygg platshållare via onError. Gör samma
-  för `<video>` i `Media`-komponenten (ui.js).
-- **YouTube/Vimeo-varning i admin** — videofältet kräver direktlänk till fil
-  (.mp4). Varna direkt i editorn om URL:en innehåller youtube.com/youtu.be/vimeo.com,
-  annars blir det svart ruta utan förklaring under spel.
 - **Lagläge / lagstatistik** — spelare i lag, lagsnitt som poäng.
 - **Resultathistorik** — spara slutresultat i Redis efter `game:over`
   (datum, quiz, topplista) och visa/exportera. Nu försvinner allt när rummet dör.

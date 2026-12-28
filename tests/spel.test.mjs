@@ -408,4 +408,51 @@ describe('Mild Quiz', { concurrency: true }, () => {
     assert.equal(saved.players[0].avatar, 'data:image/jpeg;base64,AAAA');
     assert.equal(left, 0, 'ett borttaget rum kommer inte tillbaka');
   });
+
+  test('den som sparar sist får en varning om någon annan har ändrat quizet', async () => {
+    process.env.MQ_REDIS_MOCK = '1';
+    const QZ = createRequire(import.meta.url)('../lib/quizzes-fs.js');
+    const { id } = await QZ.save({ title: 'Delat', questions: [{ type: 'truefalse', text: 'Ja?', correct: 0 }] });
+    const quiz = QZ.rawOne(id);
+    const version = QZ.version(quiz);
+    assert.ok((await QZ.save({ ...quiz, version, description: 'Anna' })).ok);
+    assert.equal((await QZ.save({ ...quiz, version, description: 'Bo' })).conflict, true);
+    assert.equal(QZ.rawOne(id).description, 'Anna');
+    assert.ok((await QZ.save({ ...quiz, description: 'Bo' })).ok, 'går att skriva över med flit');
+    assert.equal(QZ.rawOne(id).description, 'Bo');
+  });
+
+  test('säkerhetskopian lägger tillbaka det som saknas och ändrar inget annat', async () => {
+    process.env.MQ_REDIS_MOCK = '1';
+    const QZ = createRequire(import.meta.url)('../lib/quizzes-fs.js');
+    const quiz = (id, text) => ({ id, title: id, questions: [{ type: 'truefalse', text, correct: 0 }] });
+    await QZ.save(quiz('kvar', 'Nyare?'));
+    const missing = await QZ.save({ ...quiz('borta', 'Från kopian?'), restore: true });
+    const kept = await QZ.save({ ...quiz('kvar', 'Äldre?'), restore: true });
+    assert.deepEqual([missing.skipped, kept.skipped], [undefined, true]);
+    assert.equal(QZ.get('borta').questions[0].text, 'Från kopian?');
+    assert.equal(QZ.get('kvar').questions[0].text, 'Nyare?');
+    // ett medföljande quiz som ändrats får tillbaka ändringen, och går att återställa
+    assert.deepEqual(QZ.origin('antiken'), { custom: false, bundled: true });
+    assert.match((await QZ.remove('antiken')).error, /Medföljande/);
+    await QZ.save({ ...quiz('antiken', 'Min version?'), restore: true });
+    assert.deepEqual(QZ.origin('antiken'), { custom: true, bundled: true });
+    assert.ok((await QZ.remove('antiken')).ok);
+    assert.notEqual(QZ.get('antiken').questions[0].text, 'Min version?');
+  });
+
+  test('orimliga värden stoppas när quizet sparas', async () => {
+    const { validate, normQuestion } = createRequire(import.meta.url)('../lib/quizzes-fs.js');
+    const check = (q) => validate({ title: 'T', questions: [{ text: 'F', ...q }] });
+    const single = { choices: ['1', '2', '3', '4'], correct: 0 };
+    assert.equal(check(single), null);
+    for (const timeLimit of [-5, 0, 4, 301, 9e9, 'hej', '']) assert.match(check({ ...single, timeLimit }), /tiden/);
+    assert.ok(check({ ...single, correct: 1.5 }));
+    assert.ok(check({ ...single, type: 'okänd' }));
+    const closest = { type: 'closest', answer: 5, min: 0, max: 10 };
+    assert.equal(check(closest), null);
+    assert.match(check({ ...closest, answer: 3.14 }), /heltal/);
+    assert.match(check({ ...closest, answer: null }), /rätt svar/);
+    assert.equal(normQuestion({ ...single, timeLimit: -5 }).timeLimit, 5, 'gamla quiz med orimlig tid går att spela');
+  });
 });

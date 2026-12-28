@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { videoSite } from '@/lib/video';
 
 const SHAPE_COLORS = ['#3FA4F5', '#FFAE38', '#EF5350', '#00BFA5'];
 const blankQuestion = () => ({ type: 'single', text: '', choices: ['', '', '', ''], correct: 0, answer: '', min: 0, max: 100, unit: '', timeLimit: 20, image: '', video: '', double: false });
@@ -11,11 +12,42 @@ const btn = { border: 'none', cursor: 'pointer', borderRadius: 12, padding: '12p
 const teal = { ...btn, background: 'linear-gradient(180deg,#00C9AC,#00A58F)', color: '#04211c' };
 const ghost = { ...btn, background: '#fff', color: '#161616', border: '1px solid rgba(0,0,0,.14)' };
 
+// Shows at once whether the link works on the big screen
+function VideoCheck({ url }) {
+  const [state, setState] = useState('');
+  const site = videoSite(url);
+  useEffect(() => { setState(''); }, [url]);
+  const warn = (text) => <div role="alert" style={{ background: '#FFF3DC', color: '#7A4B00', borderRadius: 10, padding: '10px 14px', fontSize: 14 }}>{text}</div>;
+  if (site) return warn(`Länkar från ${site} går inte att spela i quizet. Använd en direktlänk till en videofil, till exempel .mp4.`);
+  return (
+    <>
+      {state === 'fel' && warn('Videon går inte att spela. Kontrollera att länken går direkt till en videofil, till exempel .mp4.')}
+      <video src={url} controls preload="metadata" playsInline onLoadedMetadata={() => setState('ok')} onError={() => setState('fel')}
+        style={{ display: state === 'fel' ? 'none' : 'block', maxHeight: 150, maxWidth: '100%', borderRadius: 10, background: '#000' }} />
+    </>
+  );
+}
+
+const nr = (v) => (v === '' || v == null ? null : Number(v));
+
 export default function AdminPage() {
   const [list, setList] = useState([]);
   const [editing, setEditing] = useState(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [info, setInfo] = useState('');
+  const [stale, setStale] = useState(false); // the database did not answer, the list may be incomplete
+  const opened = useRef('');                 // the quiz as it was when opened
+  const dirty = !!editing && JSON.stringify(editing) !== opened.current;
+  const mayLeave = () => !dirty || confirm('Du har ändringar som inte är sparade. Vill du kasta dem?');
+  function open(quiz) { opened.current = JSON.stringify(quiz); setEditing(quiz); setError(''); setInfo(''); }
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
   const [pw, setPw] = useState('');
   const [needAuth, setNeedAuth] = useState(false);
   const [pwInput, setPwInput] = useState('');
@@ -31,7 +63,7 @@ export default function AdminPage() {
       if (p || r.status !== 401) setPwError(d.error); // no error before the first try
       return false;
     }
-    setNeedAuth(false); setList(d.quizzes || []);
+    setNeedAuth(false); setList(d.quizzes || []); setStale(!!d.stale);
     return true;
   }
   useEffect(() => {
@@ -47,12 +79,50 @@ export default function AdminPage() {
     if (ok) { setPw(pwInput); try { sessionStorage.setItem('mq_admin_pw', pwInput); } catch (e) {} }
   }
 
+  function logout() {
+    if (!mayLeave()) return;
+    try { sessionStorage.removeItem('mq_admin_pw'); } catch (e) {}
+    setPw(''); setPwInput(''); setPwError(''); setEditing(null); setList([]); setError(''); setInfo(''); setNeedAuth(true);
+  }
+
+  // ---- backup: a file with all custom quizzes ----
+  function downloadBackup() {
+    const quizzes = list.filter((q) => q.custom).map(({ custom, bundled, ...q }) => q);
+    const url = URL.createObjectURL(new Blob([JSON.stringify({ app: 'mild-quiz', quizzes }, null, 2)], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = `mild-quiz-${new Date().toLocaleDateString('sv-SE')}.json`; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    setError(''); setInfo(`Säkerhetskopian innehåller ${quizzes.length} quiz.`);
+  }
+  async function restoreBackup(file) {
+    if (!file) return;
+    setError(''); setInfo('');
+    let quizzes;
+    try { quizzes = JSON.parse(await file.text()).quizzes; } catch (e) {}
+    if (!Array.isArray(quizzes)) { setError('Filen är inte en säkerhetskopia från Mild Quiz.'); return; }
+    let added = 0, kept = 0; const failed = [];
+    setSaving(true);
+    for (const q of quizzes) {
+      try {
+        const r = await fetch('/api/quizzes', { method: 'POST', headers: { 'Content-Type': 'application/json', ...hdrs(pw) }, body: JSON.stringify({ ...q, version: undefined, restore: true }) });
+        const d = await r.json();
+        if (d.error) failed.push(`${q.title}: ${d.error}`);
+        else if (d.skipped) kept++;
+        else added++;
+      } catch (e) { failed.push(`${q.title}: servern svarar inte`); }
+    }
+    setSaving(false);
+    setInfo(`${added} quiz lästes in. ${kept} fanns redan och ändrades inte.`);
+    if (failed.length) setError(`Kunde inte läsas in: ${failed.join('; ')}`);
+    loadList();
+  }
+
   async function editQuiz(id) {
     const r = await fetch('/api/quizzes/' + id, { headers: hdrs(pw) }); const d = await r.json();
     if (!d.quiz) { setError(d.error || 'Quizet kunde inte öppnas'); return; }
     const q = d.quiz;
-    setEditing({
-      id: q.id, title: q.title || '', description: q.description || '',
+    open({
+      version: d.version, id: q.id, title: q.title || '', description: q.description || '',
       questions: (q.questions || []).map((x) => ({
         type: x.type || 'single',
         text: x.text || '',
@@ -63,14 +133,13 @@ export default function AdminPage() {
         image: x.image || '', video: x.video || '', double: !!x.double,
       })),
     });
-    setError('');
   }
 
-  function newQuiz() { setEditing(blankQuiz()); setError(''); }
+  function newQuiz() { open(blankQuiz()); }
 
-  async function del(id, title) {
-    if (!confirm(`Radera quizet "${title}"?`)) return;
-    setError('');
+  async function del(id, title, bundled) {
+    if (!confirm(bundled ? `Ta bort dina ändringar i "${title}" och gå tillbaka till originalet?` : `Radera quizet "${title}"?`)) return;
+    setError(''); setInfo('');
     try {
       const r = await fetch('/api/quizzes/' + id, { method: 'DELETE', headers: hdrs(pw) });
       const d = await r.json();
@@ -79,15 +148,15 @@ export default function AdminPage() {
     loadList();
   }
 
-  async function save() {
+  async function save(overwrite) {
     setSaving(true); setError('');
     const payload = {
-      id: editing.id, title: editing.title, description: editing.description,
+      id: editing.id, version: overwrite ? undefined : editing.version, title: editing.title, description: editing.description,
       questions: editing.questions.map((q) => {
-        const out = { type: q.type, text: q.text, timeLimit: Number(q.timeLimit) || 20, double: q.double };
+        const out = { type: q.type, text: q.text, timeLimit: nr(q.timeLimit) ?? 20, double: q.double };
         if (q.image) out.image = q.image;
         if (q.video) out.video = q.video;
-        if (q.type === 'closest') { out.answer = Number(q.answer); out.min = Number(q.min); out.max = Number(q.max); if (q.unit) out.unit = q.unit; }
+        if (q.type === 'closest') { out.answer = nr(q.answer); out.min = nr(q.min); out.max = nr(q.max); if (q.unit) out.unit = q.unit; }
         else if (q.type === 'truefalse') { out.correct = q.correct === 1 ? 1 : 0; }
         else { out.choices = q.choices; out.correct = q.correct; }
         return out;
@@ -96,6 +165,11 @@ export default function AdminPage() {
     try {
       const r = await fetch('/api/quizzes', { method: 'POST', headers: { 'Content-Type': 'application/json', ...hdrs(pw) }, body: JSON.stringify(payload) });
       const d = await r.json();
+      if (d.conflict) {
+        if (confirm('Någon annan har ändrat quizet sedan du öppnade det. Vill du skriva över deras ändringar med dina?')) return save(true);
+        setError('Inget är sparat. Öppna quizet i en ny flik för att se den andra versionen.');
+        return;
+      }
       if (d.error) { setError(d.error); return; }
     } catch (e) {
       setError('Quizet kunde inte sparas. Servern svarar inte. Lämna sidan öppen och försök igen om en stund.');
@@ -164,6 +238,7 @@ export default function AdminPage() {
           <span style={{ ...label, color: '#00FFD1' }}>Admin · quizhanterare</span>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
+          {pw && !needAuth && <button onClick={logout} style={{ ...ghost, padding: '8px 14px', fontSize: 13 }}>Logga ut</button>}
           <a href="/host" target="mild-host" style={{ ...ghost, textDecoration: 'none', padding: '8px 14px', fontSize: 13 }}>← Till värdskärmen</a>
         </div>
       </header>
@@ -187,17 +262,26 @@ export default function AdminPage() {
               <h1 style={{ fontSize: 26, fontWeight: 900, margin: 0 }}>Dina quiz ({list.length})</h1>
               <button style={teal} onClick={newQuiz}>+ Nytt quiz</button>
             </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 14 }}>
+              <button style={{ ...ghost, padding: '8px 14px', fontSize: 13, opacity: stale ? .5 : 1 }} disabled={stale} onClick={downloadBackup}>Ladda ner säkerhetskopia</button>
+              <label style={{ ...ghost, padding: '8px 14px', fontSize: 13, display: 'inline-flex', opacity: saving ? .5 : 1 }}>
+                {saving ? 'Läser in…' : 'Läs in säkerhetskopia'}
+                <input type="file" accept=".json,application/json" disabled={saving} style={{ display: 'none' }} onChange={(e) => { restoreBackup(e.target.files[0]); e.target.value = ''; }} />
+              </label>
+            </div>
+            {stale && <div role="alert" style={{ background: '#FFF3DC', color: '#7A4B00', borderRadius: 10, padding: '10px 14px', marginBottom: 14, fontSize: 14 }}>Databasen svarar inte, så dina egna quiz kan saknas i listan. De är inte raderade. Ladda om sidan om en stund.</div>}
+            {info && <div role="status" style={{ background: '#DFF5F0', color: '#00594D', borderRadius: 10, padding: '10px 14px', marginBottom: 14, fontSize: 14 }}>{info}</div>}
             {error && <div style={{ background: '#FDE7E7', color: '#C62828', borderRadius: 10, padding: '10px 14px', marginBottom: 14, fontSize: 14 }}>{error}</div>}
             <div style={{ display: 'grid', gap: 10 }}>
               {list.map((q) => (
                 <div key={q.id} style={{ background: '#fff', borderRadius: 14, padding: '14px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, border: '1px solid rgba(0,0,0,.06)' }}>
                   <div>
                     <div style={{ fontWeight: 700, fontSize: 16 }}>{q.title}</div>
-                    <div style={{ ...label, marginTop: 2 }}>{(q.questions || []).length} frågor · {q.id}</div>
+                    <div style={{ ...label, marginTop: 2 }}>{(q.questions || []).length} frågor · {q.id}{q.bundled ? (q.custom ? ' · medföljer, ändrat' : ' · medföljer') : ''}</div>
                   </div>
                   <div style={{ display: 'flex', gap: 8 }}>
                     <button style={{ ...ghost, padding: '8px 14px', fontSize: 13 }} onClick={() => editQuiz(q.id)}>Redigera</button>
-                    <button style={{ ...ghost, padding: '8px 14px', fontSize: 13, color: '#C62828' }} onClick={() => del(q.id, q.title)}>Radera</button>
+                    {q.custom && <button style={{ ...ghost, padding: '8px 14px', fontSize: 13, color: '#C62828' }} onClick={() => del(q.id, q.title, q.bundled)}>{q.bundled ? 'Återställ' : 'Radera'}</button>}
                   </div>
                 </div>
               ))}
@@ -210,8 +294,8 @@ export default function AdminPage() {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
               <h1 style={{ fontSize: 24, fontWeight: 900, margin: 0 }}>{editing.id ? 'Redigera quiz' : 'Nytt quiz'}</h1>
               <div style={{ display: 'flex', gap: 8 }}>
-                <button style={ghost} onClick={() => { setEditing(null); setError(''); }}>Avbryt</button>
-                <button style={{ ...teal, opacity: saving ? .6 : 1 }} disabled={saving} onClick={save}>{saving ? 'Sparar…' : 'Spara quiz'}</button>
+                <button style={ghost} onClick={() => { if (mayLeave()) { setEditing(null); setError(''); } }}>Avbryt</button>
+                <button style={{ ...teal, opacity: saving ? .6 : 1 }} disabled={saving} onClick={() => save()}>{saving ? 'Sparar…' : 'Spara quiz'}</button>
               </div>
             </div>
 
@@ -250,7 +334,7 @@ export default function AdminPage() {
                   </select>
                   <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14 }}>
                     <span style={label}>Tid (s)</span>
-                    <input type="number" min="5" max="120" value={q.timeLimit} onChange={(e) => setQ(i, { timeLimit: e.target.value })} style={{ ...input, width: 80 }} />
+                    <input type="number" min="5" max="300" value={q.timeLimit} onChange={(e) => setQ(i, { timeLimit: e.target.value })} style={{ ...input, width: 80 }} />
                   </label>
                   <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14 }}>
                     <input type="checkbox" checked={q.double} onChange={(e) => setQ(i, { double: e.target.checked })} /> Dubbla poäng
@@ -326,6 +410,7 @@ export default function AdminPage() {
                     )}
                     <input style={input} value={q.image && q.image.startsWith('data:') ? '' : q.image} disabled={!!(q.image && q.image.startsWith('data:'))} onChange={(e) => setQ(i, { image: e.target.value })} placeholder="Bild-URL (https://… .jpg/.png)" />
                     <input style={input} value={q.video} onChange={(e) => setQ(i, { video: e.target.value })} placeholder="Video-URL (mp4, https://…)" />
+                    {q.video.trim() && <VideoCheck url={q.video.trim()} />}
                   </div>
                 </details>
               </div>

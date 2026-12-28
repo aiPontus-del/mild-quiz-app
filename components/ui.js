@@ -1,5 +1,6 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { Sound } from '@/lib/sound';
 import { SHAPES } from '@/lib/game';
 
 export function Shape({ index, size = 40 }) {
@@ -52,33 +53,72 @@ export function DoubleBadge() {
   );
 }
 
-export function Media({ image, video, max = 260 }) {
+function MediaFailed({ icon, text, max }) {
+  return (
+    <div className="mono" style={{ maxWidth: '100%', height: Math.min(max, 140), display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '0 24px', borderRadius: 18, background: '#F4F3EF', color: '#6E6C63', fontSize: 14, textAlign: 'center', border: '1px dashed rgba(0,0,0,.15)' }}>
+      <span style={{ fontSize: 22 }}>{icon}</span>
+      {text}
+    </div>
+  );
+}
+
+// Where each question's video had got to. The preview and the question are
+// different views, so without this the video would start over between them.
+let position = { id: null, t: 0 };
+let unduckT = null;
+
+function Video({ src, id, max, wide, paused, muted }) {
+  const ref = useRef(null);
+  const [err, setErr] = useState(false);
+  const [blocked, setBlocked] = useState(false); // the browser refused to play with sound
+  useEffect(() => { setErr(false); setBlocked(false); }, [src]);
+
+  useEffect(() => {
+    const v = ref.current;
+    if (!v || err) return;
+    v.muted = muted || blocked;
+    if (paused) { v.pause(); return; }
+    const p = v.play();
+    if (p) p.catch((e) => { if (e.name === 'NotAllowedError' && !v.muted) setBlocked(true); });
+  }, [src, paused, muted, blocked, err]);
+
+  // no background music over the video's own sound
+  const duck = () => {
+    const v = ref.current;
+    const silent = !v || v.muted || v.paused || v.webkitAudioDecodedByteCount === 0;
+    clearTimeout(unduckT); Sound.duckMusic(!silent);
+  };
+  useEffect(() => () => { clearTimeout(unduckT); unduckT = setTimeout(() => Sound.duckMusic(false), 400); }, []);
+
+  if (err) return <MediaFailed icon="🎬" text="Videon kunde inte spelas." max={max} />;
+  return (
+    <div style={{ position: 'relative', maxWidth: wide }}>
+      <video ref={ref} src={src} loop playsInline controls onError={() => setErr(true)}
+        onLoadedMetadata={(e) => { if (position.id === id && position.t < e.currentTarget.duration) e.currentTarget.currentTime = position.t; }}
+        onTimeUpdate={(e) => { position = { id, t: e.currentTarget.currentTime }; duck(); }}
+        onPause={duck} onVolumeChange={duck}
+        style={{ display: 'block', maxHeight: max, maxWidth: '100%', borderRadius: 18, background: '#000' }} />
+      {blocked && !muted && (
+        <button onClick={() => { const v = ref.current; v.muted = false; v.play().catch(() => {}); setBlocked(false); }}
+          style={{ position: 'absolute', top: 10, left: 10, border: 'none', cursor: 'pointer', borderRadius: 999, padding: '10px 16px', background: '#FFAE38', color: '#3a2600', fontSize: 15, fontWeight: 800, fontFamily: 'inherit' }}>
+          🔊 Slå på ljudet
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function Media({ image, video, id, paused, muted, max = 260 }) {
   const [err, setErr] = useState(false);
   useEffect(() => { setErr(false); }, [image]);
-  if (video) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 18 }}>
-        <video src={video} autoPlay muted loop playsInline controls
-          style={{ maxHeight: max, maxWidth: '100%', borderRadius: 18, background: '#000' }} />
-      </div>
-    );
-  }
-  if (image) {
-    if (err) {
-      return (
-        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 18 }}>
-          <div className="mono" style={{ maxWidth: '100%', height: Math.min(max, 140), display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '0 24px', borderRadius: 18, background: '#F4F3EF', color: '#9A988E', fontSize: 12, textAlign: 'center', border: '1px dashed rgba(0,0,0,.15)' }}>
-            <span style={{ fontSize: 22 }}>🖼️</span>
-            Bilden kunde inte laddas — använd en direktlänk (.jpg/.png) eller ladda upp en bild.
-          </div>
-        </div>
-      );
-    }
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 18 }}>
-        <img src={image} alt="" onError={() => setErr(true)} style={{ maxHeight: max, maxWidth: '100%', borderRadius: 18, objectFit: 'cover' }} />
-      </div>
-    );
-  }
-  return null;
+  if (!image && !video) return null;
+  const wide = image && video ? '48%' : '100%';
+  return (
+    <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 16, marginBottom: 18 }}>
+      {image && (err
+        ? <MediaFailed icon="🖼️" text="Bilden kunde inte laddas." max={max} />
+        : <img src={image} alt="" onError={() => setErr(true)} style={{ maxHeight: max, maxWidth: wide, borderRadius: 18, objectFit: 'cover' }} />)}
+      {video && <Video src={video} id={id} max={max} wide={wide} paused={paused} muted={muted} />}
+    </div>
+  );
 }
