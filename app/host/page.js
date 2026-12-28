@@ -179,6 +179,12 @@ export default function HostPage() {
 
   return (
     <main className="qz-host">
+      <div className="qz-turn">
+        <Logo size={42} />
+        <h2 style={{ fontFamily: DISPLAY, fontWeight: 400, fontSize: 28, lineHeight: 1.15, margin: '14px 0 0' }}>Vänd mobilen på sidan</h2>
+        <p style={{ fontSize: 18, lineHeight: 1.4, margin: 0 }}>Det här är storbilden. Den syns bäst på en dator eller tv.</p>
+        <a href="/" style={{ color: C.glow, fontSize: 18, fontWeight: 700 }}>Vill du spela? Gå med här</a>
+      </div>
       {phase !== 'lobby' && phase !== 'winner' && <div style={{ position: 'absolute', zIndex: 5, left: u(48), top: u(26), fontFamily: DISPLAY, fontSize: u(26), lineHeight: 1 }}>{BRAND.name}</div>}
       <div style={{ position: 'fixed', top: u(16), right: u(24), zIndex: 20, display: 'flex', gap: u(8) }}>
         {inGame && <ControlsMenu paused={paused} onPause={pause} onUnpause={unpause} onSkip={skip} onReveal={reveal} onEnd={endGame} />}
