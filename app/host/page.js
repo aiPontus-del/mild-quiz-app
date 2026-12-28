@@ -47,14 +47,30 @@ export default function HostPage() {
   const [muted, setMuted] = useState(false);
   const [paused, setPaused] = useState(false);
   const [isFs, setIsFs] = useState(false);
+  const [moved, setMoved] = useState(false); // the game is shown in another tab
   const tick = useRef(null);
   const sessionRef = useRef(null); // { pin, token }
   const mutedRef = useRef(false);
+  const movedRef = useRef(false);
   const pc = useRef(0); pc.current = players.length;
 
   function makeQr(p) {
     if (typeof window === 'undefined') return;
     QRCode.toDataURL(`${window.location.origin}/?pin=${p}`, { margin: 1, width: 220 }).then(setQr).catch(() => {});
+  }
+  function setMovedTo(m) {
+    movedRef.current = m; setMoved(m);
+    Sound.setMuted(m || mutedRef.current); // no double music
+  }
+  // standby: only take the game if no other tab is showing it
+  function resume(standby) {
+    const { pin: p, token } = sessionRef.current;
+    getSocket().emit('host:resume', { pin: p, token, standby }, (res) => {
+      if (res && res.standby) return;
+      setMovedTo(false);
+      if (res && res.ok) { if (res.phase === 'lobby') setPhase('lobby'); applyMeta(res); }
+      else getSocket().emit('host:create', {}, (r) => { if (r && r.ok) { setPhase('lobby'); setPlayers([]); applyMeta(r); } });
+    });
   }
   function applyMeta(res) {
     setPin(res.pin); setQuizzes(res.quizzes); setQuiz(res.quiz); makeQr(res.pin);
@@ -79,10 +95,7 @@ export default function HostPage() {
     const s = getSocket();
     const onConnect = () => {
       if (sessionRef.current && sessionRef.current.token) {
-        s.emit('host:resume', { pin: sessionRef.current.pin, token: sessionRef.current.token }, (res) => {
-          if (res && res.ok) applyMeta(res);
-          else s.emit('host:create', {}, (r) => r && r.ok && applyMeta(r));
-        });
+        resume(movedRef.current);
       } else {
         s.emit('host:create', {}, (r) => r && r.ok && applyMeta(r));
       }
@@ -93,6 +106,15 @@ export default function HostPage() {
     // Render instance doesn't spin down mid-game (it sleeps after ~15 min idle)
     const keepAlive = setInterval(() => { fetch('/api/ping').catch(() => {}); }, 5 * 60 * 1000);
 
+    // quizzes are edited in another tab: refresh the list when the host comes back
+    window.name = 'mild-host'; // "Till värdskärmen" in /admin returns to this tab
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && s.connected && !movedRef.current) s.emit('host:quizzes', (r) => r && setQuizzes(r.quizzes));
+    };
+    document.addEventListener('visibilitychange', onVisible);
+
+    s.on('host:moved', () => setMovedTo(true));
+    s.on('host:available', () => resume(true));
     s.on('room:players', (d) => setPlayers(d.players));
     s.on('room:quiz', (qz) => setQuiz(qz));
     s.on('room:reset', () => { setPaused(false); setPhase('lobby'); });
@@ -105,7 +127,7 @@ export default function HostPage() {
     s.on('game:results', (r) => { setResults(r); setPaused(false); setPhase('results'); });
     s.on('game:over', (d) => { setPodium(d.podium); setPaused(false); setPhase('winner'); Sound.win(); });
 
-    return () => { clearInterval(keepAlive); window.removeEventListener('pointerdown', startOnce); document.removeEventListener('fullscreenchange', onFs); s.off('connect', onConnect); ['room:players', 'room:quiz', 'room:reset', 'game:countdown', 'game:preview', 'game:question', 'game:answered', 'game:paused', 'game:resumed', 'game:results', 'game:over'].forEach((e) => s.off(e)); };
+    return () => { clearInterval(keepAlive); document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('pointerdown', startOnce); document.removeEventListener('fullscreenchange', onFs); s.off('connect', onConnect); ['host:moved', 'host:available', 'room:players', 'room:quiz', 'room:reset', 'game:countdown', 'game:preview', 'game:question', 'game:answered', 'game:paused', 'game:resumed', 'game:results', 'game:over'].forEach((e) => s.off(e)); };
   }, []);
 
   useEffect(() => {
@@ -132,6 +154,16 @@ export default function HostPage() {
 
   const resultsQuestion = { text: q.text, type: results.type, choices: (results.choices && results.choices.length) ? results.choices : (q.choices || []), correct: results.correct, double: results.double, min: q.min, max: q.max };
   const inGame = phase === 'question' || phase === 'preview' || phase === 'countdown';
+
+  if (moved) {
+    return (
+      <main style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, padding: 36, textAlign: 'center' }}>
+        <h1 style={{ fontSize: 34, fontWeight: 900, margin: 0 }}>Spelet visas i en annan flik</h1>
+        <p style={{ fontSize: 18, color: '#6E6C63', margin: 0 }}>Stänger du den andra fliken fortsätter spelet här.</p>
+        <button onClick={() => resume(false)} style={{ border: 'none', cursor: 'pointer', background: 'linear-gradient(180deg,#00C9AC,#00A58F)', color: '#04211c', borderRadius: 16, padding: '16px 26px', fontSize: 18, fontWeight: 800, marginTop: 8 }}>Visa spelet här</button>
+      </main>
+    );
+  }
 
   return (
     <main style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 36, position: 'relative', background: 'radial-gradient(1000px 680px at 10% 4%, rgba(0,201,172,.20), transparent 58%), radial-gradient(900px 620px at 92% 96%, rgba(255,174,56,.16), transparent 58%), radial-gradient(760px 560px at 95% 6%, rgba(63,164,245,.14), transparent 60%), radial-gradient(700px 520px at 4% 92%, rgba(126,87,194,.12), transparent 60%), #ECEAE3' }}>

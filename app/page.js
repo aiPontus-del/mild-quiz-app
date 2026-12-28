@@ -14,14 +14,31 @@ function PlayerInner() {
   const [error, setError] = useState('');
   const [q, setQ] = useState({ qIndex: 0, total: 0, endsAt: 0, timeLimit: 20, type: 'single', choices: [], double: false });
   const [timeLeft, setTimeLeft] = useState(0);
-  const [locked, setLocked] = useState(false);
+  const [locked, setLocked] = useState(false);   // the server has the answer
+  const [sending, setSending] = useState(false); // sent, not confirmed yet
   const [paused, setPaused] = useState(false);
   const [result, setResult] = useState({ correct: false, points: 0, bonus: 0, streak: 0, double: false, score: 0, rank: 1 });
   const tick = useRef(null);
   const session = useRef(null);
+  const pending = useRef(null); // { key, answer } until the server confirms it
 
   function saveSession(sess) { session.current = sess; try { localStorage.setItem('mq_player', JSON.stringify(sess)); } catch (e) {} }
   function clearSession() { session.current = null; try { localStorage.removeItem('mq_player'); } catch (e) {} }
+
+  function clearAnswer() { pending.current = null; setSending(false); setLocked(false); }
+  function sendPending() {
+    const mine = pending.current;
+    const s = getSocket();
+    if (!mine || !s.connected) return; // sent again after the reconnect
+    s.timeout(4000).emit('player:answer', mine, (err, res) => {
+      if (pending.current !== mine) return;
+      // No reply: the connection is probably dead even though the phone hasn't
+      // noticed. Drop it, so that we reconnect and send the answer again.
+      if (err) { if (s.connected && s.io.engine) s.io.engine.close(); return; }
+      if (res && res.ok) { pending.current = null; setSending(false); setLocked(true); }
+      else clearAnswer();
+    });
+  }
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -32,7 +49,7 @@ function PlayerInner() {
       const sess = session.current;
       if (sess && sess.token) {
         s.emit('player:rejoin', { pin: sess.pin, token: sess.token }, (res) => {
-          if (res && res.ok) { setName(res.name); setAvatar(res.avatar || null); setError(''); setPhase('waiting'); }
+          if (res && res.ok) { setLocked(false); setName(res.name); setAvatar(res.avatar || null); setError(''); setPhase('waiting'); }
           else { clearSession(); setPhase('join'); }
         });
       }
@@ -40,14 +57,18 @@ function PlayerInner() {
     if (s.connected) onConnect(); else s.on('connect', onConnect);
 
     s.on('game:countdown', () => { setPaused(false); setPhase('waiting'); });
-    s.on('game:preview', (data) => { setQ(data); setLocked(false); setPaused(false); setPhase('preview'); });
-    s.on('game:question', (data) => { setQ(data); setPaused(false); setPhase('question'); });
-    s.on('you:locked', () => setLocked(true));
+    s.on('game:preview', (data) => { setQ(data); clearAnswer(); setPaused(false); setPhase('preview'); });
+    s.on('game:question', (data) => {
+      setQ(data); setPaused(false); setPhase('question');
+      if (pending.current && pending.current.key === data.key) sendPending();
+      else if (pending.current) clearAnswer();
+    });
+    s.on('you:locked', () => { pending.current = null; setSending(false); setLocked(true); });
     s.on('game:paused', () => setPaused(true));
     s.on('game:resumed', (d) => { if (d.endsAt) setQ((prev) => ({ ...prev, endsAt: d.endsAt })); setPaused(false); });
-    s.on('you:result', (r) => { setResult(r); setPaused(false); setPhase('results'); (r.correct ? Sound.correct() : Sound.wrong()); });
+    s.on('you:result', (r) => { clearAnswer(); setResult(r); setPaused(false); setPhase('results'); (r.correct ? Sound.correct() : Sound.wrong()); });
     s.on('game:over', () => setPhase('over'));
-    s.on('room:reset', () => { setLocked(false); setPaused(false); setPhase('waiting'); });
+    s.on('room:reset', () => { clearAnswer(); setPaused(false); setPhase('waiting'); });
     s.on('room:cleared', () => { clearSession(); setError('Spelet nollställdes — gå med igen'); setPhase('join'); });
     s.on('host:left', () => { clearSession(); setError('Värden avslutade spelet'); setPhase('join'); });
     return () => { s.off('connect', onConnect); ['game:countdown', 'game:preview', 'game:question', 'you:locked', 'game:paused', 'game:resumed', 'you:result', 'game:over', 'room:reset', 'room:cleared', 'host:left'].forEach((e) => s.off(e)); };
@@ -64,22 +85,23 @@ function PlayerInner() {
   function join(pin, nm, av) {
     getSocket().emit('player:join', { pin, name: nm, avatar: av || null }, (res) => {
       if (res && res.error) { setError(res.error); return; }
-      setError(''); setName(res.name); setAvatar(res.avatar || null); setLocked(false); setPhase('waiting'); Sound.tick();
+      setError(''); setName(res.name); setAvatar(res.avatar || null); clearAnswer(); setPhase('waiting'); Sound.tick();
       saveSession({ pin: String(pin).trim(), token: res.token, name: res.name });
     });
   }
 
   function submit(answer) {
-    if (locked || paused) return;
-    setLocked(true); Sound.tick();
-    getSocket().emit('player:answer', { answer });
+    if (locked || sending || paused) return;
+    pending.current = { key: q.key, answer };
+    setSending(true); Sound.tick();
+    sendPending();
   }
 
   if (phase === 'join') return <Center><PlayerJoin onJoin={join} error={error} initialPin={initialPin} /></Center>;
   if (paused && (phase === 'waiting' || phase === 'preview')) return <Center><PlayerWaiting name={name} avatar={avatar} title="Pausad" subtitle="Värden har pausat spelet…" /></Center>;
   if (phase === 'waiting') return <Center><PlayerWaiting name={name} avatar={avatar} /></Center>;
   if (phase === 'preview') return <Center><PlayerPreview qIndex={q.qIndex} total={q.total} double={q.double} /></Center>;
-  if (phase === 'question') return <Center><PlayerAnswer qLabel={`Fråga ${q.qIndex + 1} · ${name}`} timeLeft={timeLeft} locked={locked} paused={paused} type={q.type} choiceCount={(q.choices || []).length} choices={q.choices} min={q.min} max={q.max} unit={q.unit} double={q.double} onSubmit={submit} /></Center>;
+  if (phase === 'question') return <Center><PlayerAnswer qLabel={`Fråga ${q.qIndex + 1} · ${name}`} timeLeft={timeLeft} locked={locked} sending={sending} paused={paused} type={q.type} choiceCount={(q.choices || []).length} choices={q.choices} min={q.min} max={q.max} unit={q.unit} double={q.double} onSubmit={submit} /></Center>;
   if (phase === 'results') return <Center><PlayerFeedback correct={result.correct} points={result.points} bonus={result.bonus} streak={result.streak} double={result.double} score={result.score} rank={result.rank} guess={result.guess} answer={result.answer} dist={result.dist} unit={result.unit} /></Center>;
   if (phase === 'over') return <Center><PlayerWaiting name={name} avatar={avatar} title="Spelet är slut" subtitle="Tack för att du spelade! Kolla storbilden för vinnaren." /></Center>;
   return null;
@@ -90,5 +112,5 @@ export default function PlayerPage() {
 }
 
 function Center({ children }) {
-  return <main style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>{children}</main>;
+  return <main className="qz-player">{children}</main>;
 }

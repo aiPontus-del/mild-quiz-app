@@ -161,7 +161,7 @@ export default function AdminPage() {
           <span style={{ ...label, color: '#00FFD1' }}>Admin · quizhanterare</span>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <a href="/host" style={{ ...ghost, textDecoration: 'none', padding: '8px 14px', fontSize: 13 }}>← Till värdskärmen</a>
+          <a href="/host" target="mild-host" style={{ ...ghost, textDecoration: 'none', padding: '8px 14px', fontSize: 13 }}>← Till värdskärmen</a>
         </div>
       </header>
 

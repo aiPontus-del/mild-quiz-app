@@ -14,7 +14,7 @@ const app = next({ dev });
 const handle = app.getRequestHandler();
 
 const PREVIEW_MS = 3500;
-const HOST_GRACE_MS = 120000;   // keep a room alive this long if the host drops
+const HOST_GRACE_MS = 600000;   // keep a room alive this long if the host drops or is busy in /admin
 const PLAYER_GRACE_MS = 60000;  // keep a lobby player this long if they drop
 
 const QZ = require('./lib/quizzes-fs');
@@ -81,7 +81,7 @@ app.prepare().then(async () => {
     if (room.previewT) { clearTimeout(room.previewT); room.previewT = null; }
   }
   function questionPublic(q, qIndex, total, extra) {
-    return Object.assign({ qIndex, total, text: q.text, type: q.type, choices: q.choices, image: q.image, video: q.video, double: q.double, timeLimit: q.timeLimit, min: q.min, max: q.max, unit: q.unit }, extra || {});
+    return Object.assign({ key: q.key, qIndex, total, text: q.text, type: q.type, choices: q.choices, image: q.image, video: q.video, double: q.double, timeLimit: q.timeLimit, min: q.min, max: q.max, unit: q.unit }, extra || {});
   }
   function shuffleArr(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
   function shuffledQuestion(q) {
@@ -131,7 +131,9 @@ app.prepare().then(async () => {
   }
   function startPreview(room) {
     clearRoomTimer(room);
-    room.activeQ = shuffledQuestion(room.quiz.questions[room.qIndex]);
+    // the key lets a player resend an answer after a reconnect without it ever
+    // being counted for another question
+    room.activeQ = Object.assign(shuffledQuestion(room.quiz.questions[room.qIndex]), { key: newId() });
     room.phase = 'preview'; room.paused = false;
     room.previewEndsAt = Date.now() + PREVIEW_MS;
     sendQuestion(room, 'game:preview', questionPublic(room.activeQ, room.qIndex, room.quiz.questions.length));
@@ -271,6 +273,12 @@ app.prepare().then(async () => {
   io.on('connection', (socket) => {
     socket.data = { pin: null, role: null, playerId: null };
 
+    // The room this socket currently hosts, or undefined.
+    const hostRoom = () => {
+      const room = rooms.get(socket.data.pin);
+      return room && socket.data.role === 'host' && room.hostSocketId === socket.id ? room : undefined;
+    };
+
     socket.on('host:create', async ({ quizId } = {}, cb) => {
       await QZ.refresh();
       const pin = makePin(rooms);
@@ -282,12 +290,22 @@ app.prepare().then(async () => {
       cb && cb({ ok: true, pin, token: hostToken, quizzes: quizMeta(), quiz: { id: room.quiz.id, title: room.quiz.title } });
     });
 
-    socket.on('host:resume', async ({ pin, token } = {}, cb) => {
+    socket.on('host:resume', async ({ pin, token, standby } = {}, cb) => {
       const room = rooms.get(String(pin || '').trim());
       if (!room) return cb && cb({ ok: false });
       // only the original host (with the token from host:create) may resume
       if (!room.hostToken || token !== room.hostToken) return cb && cb({ ok: false });
       await QZ.refresh();
+      const active = room.hostSocketId !== socket.id && io.sockets.sockets.get(room.hostSocketId);
+      // a tab that was replaced and then reconnects must not steal the game back
+      if (standby && active) {
+        socket.data.pin = room.pin; socket.data.role = 'standby';
+        return cb && cb({ ok: true, standby: true });
+      }
+      if (active) {
+        active.leave(room.pin); active.data.role = 'standby';
+        active.emit('host:moved');
+      }
       room.hostSocketId = socket.id; room.hostConnected = true;
       if (room.hostGraceT) { clearTimeout(room.hostGraceT); room.hostGraceT = null; }
       socket.join(room.pin); socket.data.pin = room.pin; socket.data.role = 'host';
@@ -295,8 +313,15 @@ app.prepare().then(async () => {
       emitCurrentToHost(socket, room);
     });
 
-    socket.on('host:setQuiz', async ({ quizId }) => {
-      const room = rooms.get(socket.data.pin);
+    // the host tab stays open while quizzes are edited in another tab
+    socket.on('host:quizzes', async (cb) => {
+      if (!hostRoom() || typeof cb !== 'function') return;
+      await QZ.refresh();
+      cb({ quizzes: quizMeta() });
+    });
+
+    socket.on('host:setQuiz', async ({ quizId } = {}) => {
+      const room = hostRoom();
       if (!room || room.phase !== 'lobby') return;
       await QZ.refresh();
       room.quiz = getQuiz(quizId);
@@ -305,7 +330,7 @@ app.prepare().then(async () => {
     });
 
     socket.on('host:start', async () => {
-      const room = rooms.get(socket.data.pin);
+      const room = hostRoom();
       if (!room || room.players.size === 0) return;
       // pull the latest saved version of the selected quiz so /admin edits take effect
       await QZ.refresh();
@@ -318,9 +343,9 @@ app.prepare().then(async () => {
       }
       startCountdown(room, 0);
     });
-    socket.on('host:reveal', () => { const room = rooms.get(socket.data.pin); if (room && room.phase === 'question') endQuestion(room); });
+    socket.on('host:reveal', () => { const room = hostRoom(); if (room && room.phase === 'question') endQuestion(room); });
     socket.on('host:pause', () => {
-      const room = rooms.get(socket.data.pin);
+      const room = hostRoom();
       if (!room || !['countdown', 'preview', 'question'].includes(room.phase) || room.paused) return;
       room.paused = true;
       if (room.phase === 'preview') room.pausedRemaining = Math.max(0, room.previewEndsAt - Date.now());
@@ -333,7 +358,7 @@ app.prepare().then(async () => {
       persist(room);
     });
     socket.on('host:unpause', () => {
-      const room = rooms.get(socket.data.pin);
+      const room = hostRoom();
       if (!room || !['countdown', 'preview', 'question'].includes(room.phase) || !room.paused) return;
       room.paused = false;
       if (room.phase !== 'question') {
@@ -352,22 +377,21 @@ app.prepare().then(async () => {
       persist(room);
     });
     socket.on('host:skip', () => {
-      const room = rooms.get(socket.data.pin);
+      const room = hostRoom();
       if (!room || (room.phase !== 'question' && room.phase !== 'preview' && room.phase !== 'countdown')) return;
       clearRoomTimer(room); room.paused = false;
       if (room.qIndex + 1 >= room.quiz.questions.length) endGame(room);
       else startCountdown(room, room.qIndex + 1);
     });
     socket.on('host:end', () => {
-      const room = rooms.get(socket.data.pin);
+      const room = hostRoom();
       if (!room || room.phase === 'lobby' || room.phase === 'winner') return;
       endGame(room);
     });
     socket.on('host:reset', () => {
-      const room = rooms.get(socket.data.pin);
+      const room = hostRoom();
       if (!room) return;
       clearRoomTimer(room); room.paused = false;
-      room.hostSocketId = socket.id; room.hostConnected = true;
       for (const p of room.players.values()) if (p.removeT) clearTimeout(p.removeT);
       room.players = new Map(); room.answers = new Map(); room.qIndex = 0; room.phase = 'lobby';
       io.to(room.pin).emit('room:cleared');
@@ -382,12 +406,12 @@ app.prepare().then(async () => {
       persist(room);
     });
     socket.on('host:next', () => {
-      const room = rooms.get(socket.data.pin);
+      const room = hostRoom();
       if (!room || room.phase !== 'results') return;
       if (room.qIndex + 1 >= room.quiz.questions.length) endGame(room); else startCountdown(room, room.qIndex + 1);
     });
     socket.on('host:restart', () => {
-      const room = rooms.get(socket.data.pin);
+      const room = hostRoom();
       if (!room) return;
       clearRoomTimer(room);
       room.phase = 'lobby'; room.qIndex = 0; room.answers = new Map();
@@ -427,23 +451,26 @@ app.prepare().then(async () => {
       emitCurrentToPlayer(socket, room, player);
     });
 
-    socket.on('player:answer', ({ answer } = {}) => {
+    socket.on('player:answer', ({ answer, key } = {}, cb) => {
+      const reply = (ok) => { if (typeof cb === 'function') cb({ ok }); };
       const room = rooms.get(socket.data.pin);
       const id = socket.data.playerId;
-      if (!room || room.phase !== 'question' || room.paused || !id) return;
-      if (room.answers.has(id)) return;
+      if (!room || room.phase !== 'question' || room.paused || !id) return reply(false);
       const q = currentQ(room);
+      if (key && key !== q.key) return reply(false); // late answer to an earlier question
+      if (room.answers.has(id)) return reply(true);
       const n = (q.choices && q.choices.length) || 2;
       const okIdx = (x) => Number.isInteger(x) && x >= 0 && x < n;
       if (q.type === 'closest') {
-        if (typeof answer !== 'number' || !isFinite(answer)) return;
+        if (typeof answer !== 'number' || !isFinite(answer)) return reply(false);
         answer = Math.max(q.min, Math.min(q.max, Math.round(answer)));
       } else if (q.type === 'multi') {
-        if (!Array.isArray(answer) || answer.length === 0 || answer.length > n) return;
+        if (!Array.isArray(answer) || answer.length === 0 || answer.length > n) return reply(false);
         answer = [...new Set(answer)];
-        if (!answer.every(okIdx)) return;
-      } else if (!okIdx(answer)) return;
+        if (!answer.every(okIdx)) return reply(false);
+      } else if (!okIdx(answer)) return reply(false);
       room.answers.set(id, { answer, timeMs: Date.now() - room.startedAt });
+      reply(true);
       socket.emit('you:locked');
       const stats = answeredStats(room);
       if (room.hostSocketId) io.to(room.hostSocketId).emit('game:answered', stats);
@@ -480,6 +507,10 @@ app.prepare().then(async () => {
         // same guard as for players: ignore a late close of an already replaced socket
         room.hostConnected = false; room.hostSocketId = null;
         scheduleHostGrace(room);
+        // another host tab is still open: let it take over
+        for (const other of io.sockets.sockets.values()) {
+          if (other.id !== socket.id && other.data.role === 'standby' && other.data.pin === room.pin) { other.emit('host:available'); break; }
+        }
       }
     });
   });

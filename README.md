@@ -71,7 +71,7 @@ See **QUIZZES.md**. Each quiz is a JSON file in `quizzes/`; the server auto-load
 
 ## Robusthet & datalagring
 
-- **Spelare som tappar uppkopplingen** återansluter automatiskt och hamnar på rätt skärm med poängen kvar. Värden likaså — en kort tapp avslutar inte spelet (servern väntar upp till 2 minuter på att värden ska komma tillbaka).
+- **Spelare som tappar uppkopplingen** återansluter automatiskt och hamnar på rätt skärm med poängen kvar. Värden likaså — en kort tapp avslutar inte spelet (servern väntar upp till 10 minuter på att värden ska komma tillbaka).
 - **Överlever serveromstart (valfritt):** sätt miljövariabeln `REDIS_URL` så speglas alla pågående spel till Redis (t.ex. gratis [Upstash](https://upstash.com)). Startas servern om — eller driftsätter du en ny version mitt i ett spel — läses rummen in igen och en pågående fråga återupptas. Utan `REDIS_URL` körs allt i minnet (perfekt lokalt; ett spel nollställs då vid omstart).
 
 ```bash

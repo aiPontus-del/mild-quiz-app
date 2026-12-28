@@ -97,10 +97,10 @@ ska rättas.
 
 | Riktning | Händelser |
 |---|---|
-| Värd till server | `host:create`, `host:resume`, `host:setQuiz`, `host:start`, `host:reveal`, `host:next`, `host:pause`, `host:unpause`, `host:skip`, `host:end`, `host:restart`, `host:reset` |
+| Värd till server | `host:create`, `host:resume`, `host:quizzes`, `host:setQuiz`, `host:start`, `host:reveal`, `host:next`, `host:pause`, `host:unpause`, `host:skip`, `host:end`, `host:restart`, `host:reset` |
 | Spelare till server | `player:join`, `player:rejoin`, `player:answer` |
 | Server till alla i rummet | `room:quiz`, `room:reset`, `room:cleared`, `game:countdown`, `game:preview`, `game:question`, `game:paused`, `game:resumed`, `game:results`, `game:over`, `host:left` |
-| Server till bara värden | `room:players`, `game:answered` |
+| Server till bara värden | `host:moved`, `host:available`, `room:players`, `game:answered` |
 | Server till en spelare | `you:locked`, `you:result` |
 
 Spelare får frågan utan bild och video, och `room:players` går bara till värden. Det är medvetet:
@@ -110,7 +110,14 @@ annars skickas alla avatarer och bilder till varje mobil.
 
 Spelaren och värden har varsin token i `localStorage` (`mq_player` och `mq_host`). En spelare som
 tappar anslutningen i lobbyn tas bort efter 60 sekunder. Under spelet ligger spelaren kvar.
-Om värden försvinner stängs rummet efter två minuter.
+Om värden försvinner stängs rummet efter tio minuter, så att värden hinner vara i `/admin`.
+
+Bara den anslutning som är rummets värd (`hostRoom()`) får styra spelet. Öppnas `/host` i en flik till
+tar den över, och den första får `host:moved`. Den tar tillbaka spelet när den andra stängs
+(`host:available`).
+
+Varje visad fråga har en `key`. Mobilen skickar om sitt svar med samma `key` tills servern bekräftat
+det, så ett svar försvinner inte när nätet hackar och kan aldrig räknas på fel fråga.
 
 Mobiler stänger ofta den gamla anslutningen *efter* att den nya har öppnats. Därför måste koden i
 `disconnect` kontrollera att det är spelarens eller värdens aktuella anslutning som stängs. Ta inte bort den
@@ -200,7 +207,7 @@ npm test
 Testerna startar en lokal server med låtsas-Redis och spelar riktiga omgångar på ungefär 30
 sekunder. De rör inte produktion. Stäng `npm run dev` först, eftersom båda använder `.next`.
 
-Resultatet ska vara 15 godkända och 0 underkända.
+Resultatet ska vara 18 godkända och 0 underkända.
 
 Testerna täcker servern, inte utseendet. Prova ändringar i gränssnittet med ett värdfönster och
 minst två spelare, varav en på en riktig mobil.
