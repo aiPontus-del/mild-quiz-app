@@ -131,8 +131,9 @@ Frågetyperna är `single`, `truefalse`, `multi` och `closest`. Formatet för de
 `correct`. `quizzes/blandat.json` har exempel på alla fyra.
 
 Egna quiz ligger i Redis i hashen `mq:quizzes`, ett fält per quiz. Ett eget quiz med samma `id`
-som ett medföljande går före det. Pågående spel ligger i `mq:room:<pin>` i sex timmar och listas
-i `mq:rooms`.
+som ett medföljande går före det. Ett nytt quiz får `id` från titeln. Är det upptaget får quizet nästa
+lediga nummer, till exempel `film-2` med titeln "Film (2)". Pågående spel ligger i
+`mq:room:<pin>` i sex timmar och listas i `mq:rooms`.
 
 ## Drift
 
@@ -173,21 +174,19 @@ schemalagda körningar när repot varit orört i 60 dagar. Slå då på den igen
 
 Ordnade efter hur mycket de kan störa.
 
-1. **Ett nytt quiz kan skriva över ett gammalt.** `id` skapas från titeln, så två quiz med samma
-   titel får samma `id` och det senaste vinner utan varning.
-2. **En paus överlever inte en omstart.** Den sparas inte i Redis, så frågan avslutas eller
+1. **En paus överlever inte en omstart.** Den sparas inte i Redis, så frågan avslutas eller
    fortsätter när servern startar om.
-3. **Närmast vinner ser motsägelsefullt ut.** Den som inte var närmast får skärmen för fel svar,
+2. **Närmast vinner ser motsägelsefullt ut.** Den som inte var närmast får skärmen för fel svar,
    men med poäng.
-4. **Medföljande quiz går inte att radera i `/admin`** när Redis används. De ligger i `quizzes/`
+3. **Medföljande quiz går inte att radera i `/admin`** när Redis används. De ligger i `quizzes/`
    och kommer tillbaka direkt.
-5. **Loggen visar för mycket.** `lib/store.js` skriver de två första och två sista tecknen i
+4. **Loggen visar för mycket.** `lib/store.js` skriver de två första och två sista tecknen i
    Redis-lösenordet vid uppstart. Ta bort `hint`.
-6. **Många spelare blir tungt.** Hela spelarlistan med avatarer skickas till värden vid varje
+5. **Många spelare blir tungt.** Hela spelarlistan med avatarer skickas till värden vid varje
    anslutning, och hela rummet skrivs till Redis vid varje svar. Över ungefär 50 spelare behövs
    avatarcachning och glesare skrivningar. Ta inte bort skrivningen helt, för den gör att ett spel
    kan återupptas efter en krasch.
-7. **Beroenden behöver uppdateras.** `npm audit` visar kända sårbarheter, bland annat i `ws`
+6. **Beroenden behöver uppdateras.** `npm audit` visar kända sårbarheter, bland annat i `ws`
    under Socket.IO. Uppdatera i en egen pull request och testa ett helt spel efteråt.
 
 Fler idéer finns i `IDEAS.md`.
@@ -201,7 +200,7 @@ npm test
 Testerna startar en lokal server med låtsas-Redis och spelar riktiga omgångar på ungefär 30
 sekunder. De rör inte produktion. Stäng `npm run dev` först, eftersom båda använder `.next`.
 
-Resultatet ska vara 14 godkända och 0 underkända.
+Resultatet ska vara 15 godkända och 0 underkända.
 
 Testerna täcker servern, inte utseendet. Prova ändringar i gränssnittet med ett värdfönster och
 minst två spelare, varav en på en riktig mobil.
@@ -210,4 +209,4 @@ Efter en deploy: kontrollera loggen, räkna quizen i `/admin` och spela ett kort
 
 ## Bra första uppgifter
 
-Börja med problem 1. Det kan förstöra ett quiz och är en liten ändring.
+Börja med problem 4. Det är en liten ändring.
