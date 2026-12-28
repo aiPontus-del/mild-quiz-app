@@ -181,6 +181,37 @@ describe('Mild Quiz', { concurrency: true }, () => {
     assert.equal(QZ.rawOne(id), null);
   });
 
+  test('nytt quiz med samma titel skriver inte över ett gammalt', async () => {
+    process.env.MQ_REDIS_MOCK = '1';
+    const QZ = createRequire(import.meta.url)('../lib/quizzes-fs.js');
+    const quiz = (title, text, id) => ({ id, title, questions: [{ type: 'truefalse', text, correct: 0 }] });
+    const first = await QZ.save(quiz('Dubblett', 'Ett?'));
+    const second = await QZ.save(quiz('Dubblett', 'Två?'));
+    assert.deepEqual([first.id, second.id], ['dubblett', 'dubblett-2']);
+    assert.equal(QZ.get(first.id).questions[0].text, 'Ett?');
+    assert.equal(QZ.get(second.id).questions[0].text, 'Två?');
+    assert.equal(QZ.get(second.id).title, 'Dubblett (2)');
+
+    // samma quiz en gång till (dubbelklick, nytt försök) ger ingen kopia
+    assert.equal((await QZ.save(quiz('Dubblett', 'Två?'))).id, second.id);
+    // redigering ändrar fortfarande det quiz som redigeras
+    assert.equal((await QZ.save(quiz('Dubblett', 'Ändrad?', first.id))).id, first.id);
+    assert.equal(QZ.get(first.id).questions[0].text, 'Ändrad?');
+    // medföljande quiz skrivs inte heller över
+    const film = QZ.get('film').questions.length;
+    const own = await QZ.save(quiz('Film', 'Egen?'));
+    assert.equal(own.id, 'film-2');
+    assert.equal(QZ.get('film').questions.length, film);
+    // även med en titel som är längre än ett id får vara
+    const long = `${'a'.repeat(35)} lång titel`;
+    const long1 = await QZ.save(quiz(long, 'Ett?'));
+    const long2 = await QZ.save(quiz(long, 'Två?'));
+    assert.equal(long2.id, QZ.slug(long2.id));
+    assert.notEqual(long1.id, long2.id);
+    for (const { id } of [first, second, own, long1, long2]) await QZ.remove(id);
+    assert.equal(QZ.rawOne(long2.id), null);
+  });
+
   test('quiz som inte når databasen rapporteras som fel, inte som sparat', async () => {
     const code = `
       const QZ = require('./lib/quizzes-fs.js');
