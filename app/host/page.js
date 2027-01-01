@@ -7,6 +7,7 @@ import { loadMap } from '@/components/WorldMap';
 import { Logo, u } from '@/components/ui';
 import { Backdrop, Look, Studio, useStudio } from '@/components/Studio';
 import { BRAND, C, DISPLAY } from '@/lib/brand';
+import { TEAMS } from '@/lib/teams';
 import { asPlayer, JoinCorner, PlayerList, HostEmpty, HostLobby, HostCountdown, HostPreview, HostQuestion, HostResults, HostWinner } from '@/components/Host';
 
 const iconBtn = { border: 'none', background: C.cream, color: C.ink, borderRadius: 999, width: u(44), height: u(44), minWidth: 36, minHeight: 36, fontSize: u(20), cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' };
@@ -171,7 +172,14 @@ export default function HostPage() {
     if (again && !confirm(d.mode === 'shared' ? 'Byta till en mobil per lag? De som har gått med får gå med igen, en i varje lag.' : 'Byta spelsätt? Lagen som har gått med försvinner och alla får gå med igen med sina egna namn.')) return;
     s().emit('host:setup', d);
   };
-  const start = () => s().emit('host:start');
+  const start = () => {
+    // Teams are kept from the last game, so it is easy to miss that everybody is in the same
+    // one. Those who haven't chosen are spread out by the server.
+    const here = setup.mode === 'teams' ? players.filter((p) => p.connected) : [];
+    if (here.length && here[0].team != null && here.every((p) => p.team === here[0].team)
+      && !confirm(`Bara ett lag har spelare: ${TEAMS[here[0].team].name}. Starta ändå? Tryck annars på Avbryt och klicka på en spelare för att byta lag.`)) return;
+    s().emit('host:start');
+  };
   const reveal = () => s().emit('host:reveal');
   const next = () => s().emit('host:next');
   const restart = () => s().emit('host:restart');
