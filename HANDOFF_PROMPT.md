@@ -53,6 +53,7 @@ skriptet sätter `NODE_ENV` med Unix-syntax. `npm run dev` fungerar överallt.
 | `REDIS_URL` | Sparar egna quiz och pågående spel i Upstash | Allt hamnar i minnet och på Renders tillfälliga disk och försvinner vid omstart |
 | `ADMIN_PASSWORD` | Lösenord till `/admin` och `/api/quizzes` | `/admin` är låst i produktion och öppen lokalt |
 | `PORT` | Sätts automatiskt av Render | 3000 |
+| `MQ_PLAYER_GRACE_MS` | Hur länge en frånkopplad spelare är kvar i lobbyn, används av testerna | 60000 |
 | `MQ_REDIS_MOCK` | `1` ger en låtsas-Redis i minnet, används av testerna | Används inte |
 
 De skarpa värdena för `REDIS_URL` och `ADMIN_PASSWORD` sätts i Render, under tjänsten
@@ -102,11 +103,11 @@ ska rättas.
 
 | Riktning | Händelser |
 |---|---|
-| Värd till server | `host:create`, `host:resume`, `host:quizzes`, `host:setQuiz`, `host:start`, `host:reveal`, `host:next`, `host:pause`, `host:unpause`, `host:skip`, `host:end`, `host:restart`, `host:reset` |
+| Värd till server | `host:create`, `host:resume`, `host:quizzes`, `host:setQuiz`, `host:start`, `host:reveal`, `host:next`, `host:pause`, `host:unpause`, `host:skip`, `host:end`, `host:restart`, `host:reset`, `host:kick` |
 | Spelare till server | `player:join`, `player:rejoin`, `player:answer` |
 | Server till alla i rummet | `room:quiz`, `room:reset`, `room:cleared`, `game:countdown`, `game:preview`, `game:question`, `game:paused`, `game:resumed`, `game:over`, `host:left` |
 | Server till bara värden | `host:moved`, `host:available`, `host:quizMissing`, `room:photos`, `game:results`, `room:players`, `game:answered` |
-| Server till en spelare | `you:locked`, `you:result` |
+| Server till en spelare | `you:locked`, `you:result`, `you:removed` |
 
 Spelare får frågan utan bild och video, och `room:players` går bara till värden. Det är medvetet:
 annars skickas alla avatarer och bilder till varje mobil. Selfies skickas en gång per spelare till
@@ -115,8 +116,23 @@ värden (`room:photos`) och ligger i Redis i `mq:photos:<pin>`, aldrig i själva
 ### Återanslutning
 
 Spelaren och värden har varsin token i `localStorage` (`mq_player` och `mq_host`). En spelare som
-tappar anslutningen i lobbyn tas bort efter 60 sekunder. Under spelet ligger spelaren kvar.
+tappar anslutningen i lobbyn visas som frånkopplad och tas bort efter 60 sekunder. Under spelet ligger
+spelaren kvar. Vid "Spela igen" börjar de 60 sekunderna om för alla som är frånkopplade då.
 Om värden försvinner stängs rummet efter tio minuter, så att värden hinner vara i `/admin`.
+
+### Gå med mitt i spelet
+
+Varje spelare har en första fråga, `from`. Den som går med under en pågående fråga är med från nästa och
+börjar på 0 poäng. Under nedräkningen och förhandsvisningen hinner man med frågan som kommer. Till dess
+finns spelaren bara i `room.players`, inte i topplistan eller bland dem som frågan väntar på. Använd därför
+`playing(room)` när något räknas eller rättas. Den som är frånkopplad när värden trycker på start får
+`from = AWAY` och kommer in på samma sätt när mobilen är tillbaka. Svaret på `player:join` och
+`player:rejoin` har `waitsFor` (`question`, `game` eller `null`), som styr texten på mobilen.
+
+En anslutning kan bara ha en spelare. Värden tar bort spelare genom att trycka på namnet i lobbyn eller
+på 👥 under spelet.
+
+### Vem som är värd
 
 Bara den anslutning som är rummets värd (`hostRoom()`) får styra spelet. Öppnas `/host` i en flik till
 tar den över, och den första får `host:moved`. Den tar tillbaka spelet när den andra stängs
@@ -213,7 +229,7 @@ npm test
 Testerna startar en lokal server med låtsas-Redis och spelar riktiga omgångar på ungefär 30
 sekunder. De rör inte produktion. Stäng `npm run dev` först, eftersom båda använder `.next`.
 
-Resultatet ska vara 27 godkända och 0 underkända.
+Resultatet ska vara 32 godkända och 0 underkända.
 
 Testerna täcker servern, inte utseendet. Prova ändringar i gränssnittet med ett värdfönster och
 minst två spelare, varav en på en riktig mobil.

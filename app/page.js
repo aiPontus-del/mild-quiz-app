@@ -13,6 +13,8 @@ function PlayerInner() {
   const [name, setName] = useState('');
   const [avatar, setAvatar] = useState(null);
   const [error, setError] = useState('');
+  const [waitsFor, setWaitsFor] = useState(null); // joined late: 'question' or 'game'
+  const [again, setAgain] = useState({ pin: '', name: '' }); // filled in when you have to join again
   const [q, setQ] = useState({ qIndex: 0, total: 0, endsAt: 0, timeLimit: 20, type: 'single', choices: [], double: false });
   const [timeLeft, setTimeLeft] = useState(0);
   const [locked, setLocked] = useState(false);   // the server has the answer
@@ -24,6 +26,11 @@ function PlayerInner() {
   const pending = useRef(null); // { key, answer } until the server confirms it
 
   function saveSession(sess) { session.current = sess; try { localStorage.setItem('mq_player', JSON.stringify(sess)); } catch (e) {} }
+  function joinAgain(message) {
+    const { pin, name: nm } = session.current || {};
+    setAgain({ pin: pin || '', name: nm || '' });
+    clearSession(); clearAnswer(); setPaused(false); setWaitsFor(null); setError(message); setPhase('join');
+  }
   function clearSession() { session.current = null; try { localStorage.removeItem('mq_player'); } catch (e) {} }
 
   function clearAnswer() { pending.current = null; setSending(false); setLocked(false); }
@@ -50,15 +57,16 @@ function PlayerInner() {
       const sess = session.current;
       if (sess && sess.token) {
         s.emit('player:rejoin', { pin: sess.pin, token: sess.token }, (res) => {
-          if (res && res.ok) { setLocked(false); setName(res.name); setAvatar(res.avatar || null); setError(''); setPhase('waiting'); }
+          if (res && res.ok) { setLocked(false); setName(res.name); setAvatar(res.avatar || null); setError(''); setWaitsFor(res.waitsFor || null); setPaused(false); setPhase('waiting'); }
+          else if (res && res.joinAgain) joinAgain(res.error);
           else { clearSession(); setPhase('join'); }
         });
       }
     };
     if (s.connected) onConnect(); else s.on('connect', onConnect);
 
-    s.on('game:countdown', () => { setPaused(false); setPhase('waiting'); });
-    s.on('game:preview', (data) => { if (data.type === 'map') loadMap().catch(() => {}); setQ(data); clearAnswer(); setPaused(false); setPhase('preview'); });
+    s.on('game:countdown', () => { setWaitsFor(null); setPaused(false); setPhase('waiting'); });
+    s.on('game:preview', (data) => { if (data.type === 'map') loadMap().catch(() => {}); setWaitsFor(null); setQ(data); clearAnswer(); setPaused(false); setPhase('preview'); });
     s.on('game:question', (data) => {
       setQ(data); setPaused(false); setPhase('question');
       if (pending.current && pending.current.key === data.key) sendPending();
@@ -68,11 +76,12 @@ function PlayerInner() {
     s.on('game:paused', () => setPaused(true));
     s.on('game:resumed', (d) => { if (d.endsAt) setQ((prev) => ({ ...prev, endsAt: d.endsAt })); setPaused(false); });
     s.on('you:result', (r) => { clearAnswer(); setResult(r); setPaused(false); setPhase('results'); (r.correct ? Sound.correct() : Sound.wrong()); });
-    s.on('game:over', () => setPhase('over'));
-    s.on('room:reset', () => { clearAnswer(); setPaused(false); setPhase('waiting'); });
-    s.on('room:cleared', () => { clearSession(); setError('Spelet nollställdes — gå med igen'); setPhase('join'); });
+    s.on('game:over', () => { setPaused(false); setPhase('over'); });
+    s.on('room:reset', () => { setWaitsFor(null); clearAnswer(); setPaused(false); setPhase('waiting'); });
+    s.on('room:cleared', () => joinAgain('Spelet nollställdes. Gå med igen.'));
+    s.on('you:removed', () => { clearSession(); clearAnswer(); setPaused(false); setWaitsFor(null); setError('Värden tog bort dig från spelet'); setPhase('join'); });
     s.on('host:left', () => { clearSession(); setError('Värden avslutade spelet'); setPhase('join'); });
-    return () => { s.off('connect', onConnect); ['game:countdown', 'game:preview', 'game:question', 'you:locked', 'game:paused', 'game:resumed', 'you:result', 'game:over', 'room:reset', 'room:cleared', 'host:left'].forEach((e) => s.off(e)); };
+    return () => { s.off('connect', onConnect); ['game:countdown', 'game:preview', 'game:question', 'you:locked', 'game:paused', 'game:resumed', 'you:result', 'game:over', 'room:reset', 'room:cleared', 'you:removed', 'host:left'].forEach((e) => s.off(e)); };
   }, []);
 
   useEffect(() => {
@@ -86,7 +95,7 @@ function PlayerInner() {
   function join(pin, nm, av) {
     getSocket().emit('player:join', { pin, name: nm, avatar: av || null }, (res) => {
       if (res && res.error) { setError(res.error); return; }
-      setError(''); setName(res.name); setAvatar(res.avatar || null); clearAnswer(); setPhase('waiting'); Sound.tick();
+      setError(''); setName(res.name); setAvatar(res.avatar || null); clearAnswer(); setPaused(false); setWaitsFor(res.waitsFor || null); setPhase('waiting'); Sound.tick();
       saveSession({ pin: String(pin).trim(), token: res.token, name: res.name });
     });
   }
@@ -98,13 +107,14 @@ function PlayerInner() {
     sendPending();
   }
 
-  if (phase === 'join') return <Center><PlayerJoin onJoin={join} error={error} initialPin={initialPin} /></Center>;
+  if (phase === 'join') return <Center><PlayerJoin onJoin={join} error={error} initialPin={again.pin || initialPin} initialName={again.name} /></Center>;
   if (paused && (phase === 'waiting' || phase === 'preview')) return <Center><PlayerWaiting name={name} avatar={avatar} title="Pausad" subtitle="Värden har pausat spelet…" /></Center>;
-  if (phase === 'waiting') return <Center><PlayerWaiting name={name} avatar={avatar} /></Center>;
+  const late = waitsFor === 'game' ? 'Spelet är snart slut. Du är med i nästa omgång.' : waitsFor ? 'Du är med från nästa fråga. Titta på storbilden så länge.' : null;
+  if (phase === 'waiting') return <Center><PlayerWaiting name={name} avatar={avatar} subtitle={late} /></Center>;
   if (phase === 'preview') return <Center><PlayerPreview qIndex={q.qIndex} total={q.total} double={q.double} /></Center>;
   if (phase === 'question') return <Center><PlayerAnswer qKey={q.key} qLabel={`Fråga ${q.qIndex + 1} · ${name}`} timeLeft={timeLeft} locked={locked} sending={sending} paused={paused} type={q.type} choiceCount={(q.choices || []).length} choices={q.choices} min={q.min} max={q.max} unit={q.unit} area={q.area} double={q.double} onSubmit={submit} /></Center>;
   if (phase === 'results') return <Center><PlayerFeedback correct={result.correct} points={result.points} bonus={result.bonus} streak={result.streak} double={result.double} score={result.score} rank={result.rank} guess={result.guess} answer={result.answer} dist={result.dist} unit={result.unit} type={result.type} place={result.place} /></Center>;
-  if (phase === 'over') return <Center><PlayerWaiting name={name} avatar={avatar} title="Spelet är slut" subtitle="Tack för att du spelade! Kolla storbilden för vinnaren." /></Center>;
+  if (phase === 'over') return <Center><PlayerWaiting name={name} avatar={avatar} title="Spelet är slut" subtitle={waitsFor ? 'Du är med i nästa omgång.' : 'Tack för att du spelade! Kolla storbilden för vinnaren.'} /></Center>;
   return null;
 }
 

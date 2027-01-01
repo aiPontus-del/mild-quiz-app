@@ -6,7 +6,7 @@ import { Sound } from '@/lib/sound';
 import { loadMap } from '@/components/WorldMap';
 import { Logo, u } from '@/components/ui';
 import { BRAND, C, DISPLAY } from '@/lib/brand';
-import { HostLobby, HostCountdown, HostPreview, HostQuestion, HostResults, HostWinner } from '@/components/Host';
+import { JoinCorner, PlayerList, HostLobby, HostCountdown, HostPreview, HostQuestion, HostResults, HostWinner } from '@/components/Host';
 
 const iconBtn = { border: 'none', background: C.cream, color: C.ink, borderRadius: 999, width: u(44), height: u(44), minWidth: 36, minHeight: 36, fontSize: u(20), cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' };
 
@@ -51,6 +51,7 @@ export default function HostPage() {
   const [joinUrl, setJoinUrl] = useState('…');
   const [muted, setMuted] = useState(false);
   const [paused, setPaused] = useState(false);
+  const [list, setList] = useState(null); // the list of players is open: { chosen }
   const [isFs, setIsFs] = useState(false);
   const [moved, setMoved] = useState(false); // the game is shown in another tab
   const tick = useRef(null);
@@ -61,7 +62,8 @@ export default function HostPage() {
 
   function makeQr(p) {
     if (typeof window === 'undefined') return;
-    QRCode.toDataURL(`${window.location.origin}/?pin=${p}`, { margin: 1, width: 220 }).then(setQr).catch(() => {});
+    // drawn with lines, so that it is sharp both large in the lobby and small in the corner
+    QRCode.toString(`${window.location.origin}/?pin=${p}`, { type: 'svg', margin: 1 }).then((svg) => setQr(`data:image/svg+xml,${encodeURIComponent(svg)}`)).catch(() => {});
   }
   function setMovedTo(m) {
     movedRef.current = m; setMoved(m);
@@ -179,13 +181,16 @@ export default function HostPage() {
 
   return (
     <main className="qz-host">
-      {phase !== 'lobby' && phase !== 'winner' && <div style={{ position: 'absolute', zIndex: 5, left: 'var(--side)', top: u(26), fontFamily: DISPLAY, fontSize: u(26), lineHeight: 1 }}>{BRAND.name}</div>}
+      {phase !== 'lobby' && <JoinCorner pin={pin} qr={qr} joinUrl={joinUrl} />}
+      {['preview', 'question', 'results'].includes(phase) && <div className="qz-name" style={{ position: 'absolute', zIndex: 5, left: '50%', transform: 'translateX(-50%)', top: u(35), fontFamily: DISPLAY, fontSize: u(26), lineHeight: 1 }}>{BRAND.name}</div>}
       <div className="qz-tools" style={{ top: u(16), right: u(24), zIndex: 20, display: 'flex', gap: u(8) }}>
         {inGame && <ControlsMenu paused={paused} onPause={pause} onUnpause={unpause} onSkip={skip} onReveal={reveal} onEnd={endGame} />}
+        {(inGame || phase === 'results') && <button onClick={() => setList({})} aria-label="Spelare" title="Spelare" style={iconBtn}>👥</button>}
         <button onClick={toggleFs} aria-label="Helskärm" title="Helskärm" style={iconBtn}>{isFs ? '🡼' : '⛶'}</button>
         <button onClick={toggleMute} aria-label="Ljud på/av" title="Ljud på/av" style={iconBtn}>{muted ? '🔇' : '🔊'}</button>
       </div>
-      {phase === 'lobby' && <HostLobby pin={pin} joinUrl={joinUrl} qr={qr} players={withPhotos(players)} notice={notice} quiz={quiz} quizzes={quizzes} onPickQuiz={pickQuiz} onStart={start} />}
+      {phase === 'lobby' && <HostLobby pin={pin} joinUrl={joinUrl} qr={qr} players={withPhotos(players)} notice={notice} quiz={quiz} quizzes={quizzes} onPickQuiz={pickQuiz} onStart={start} onPlayer={(id) => setList({ chosen: id })} />}
+      {list && phase !== 'winner' && <PlayerList players={withPhotos(players)} chosen={list.chosen} onKick={(id) => s().emit('host:kick', { id })} onClose={() => setList(null)} />}
       {phase === 'countdown' && <HostCountdown n={count} paused={paused} />}
       {phase === 'preview' && <HostPreview question={q} qIndex={q.qIndex} total={q.total} paused={paused} muted={muted} />}
       {phase === 'question' && <HostQuestion qIndex={q.qIndex} total={q.total} question={q} timeLeft={timeLeft} timeLimit={q.timeLimit} answeredCount={answered.count} playerCount={answered.total || players.length} paused={paused} muted={muted} />}

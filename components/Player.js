@@ -35,7 +35,7 @@ function AvatarPicker({ avatar, setAvatar }) {
   };
   return (
     <div style={{ background: C.mid, borderRadius: 16, overflow: 'hidden' }}>
-      <button onClick={() => setOpen((o) => !o)}
+      <button type="button" onClick={() => setOpen((o) => !o)}
         style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, border: 'none', background: 'transparent', color: C.cream, cursor: 'pointer', padding: '12px 16px', fontSize: 16, fontWeight: 600, fontFamily: 'inherit' }}>
         {avatar
           ? <Avatar avatar={avatar} size={28} />
@@ -47,17 +47,17 @@ function AvatarPicker({ avatar, setAvatar }) {
         <div style={{ padding: '2px 14px 14px' }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 6 }}>
             {AVATAR_EMOJIS.map((e) => (
-              <button key={e} onClick={() => { setAvatar(e); setOpen(false); }}
+              <button type="button" key={e} onClick={() => { setAvatar(e); setOpen(false); }}
                 style={{ border: avatar === e ? `2px solid ${C.mustard}` : '2px solid transparent', background: C.ground, borderRadius: 12, padding: '7px 0', fontSize: 20, cursor: 'pointer' }}>{e}</button>
             ))}
           </div>
           <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-            <button onClick={() => fileRef.current && fileRef.current.click()}
+            <button type="button" onClick={() => fileRef.current && fileRef.current.click()}
               style={{ flex: 1, border: 'none', cursor: 'pointer', background: C.cream, color: C.ink, borderRadius: 12, padding: '11px 0', fontSize: 16, fontWeight: 600, fontFamily: 'inherit' }}>
               📷 Ta en selfie
             </button>
             {avatar && (
-              <button onClick={() => setAvatar(null)}
+              <button type="button" onClick={() => setAvatar(null)}
                 style={{ border: 'none', cursor: 'pointer', background: C.red, color: '#fff', borderRadius: 12, padding: '11px 14px', fontSize: 16, fontWeight: 600, fontFamily: 'inherit' }}>
                 ✕ Ta bort
               </button>
@@ -72,11 +72,12 @@ function AvatarPicker({ avatar, setAvatar }) {
 
 const field = { width: '100%', padding: '16px 18px', borderRadius: 16, border: 'none', background: C.cream, color: C.ink, fontSize: 21, fontWeight: 800, textAlign: 'center' };
 
-export function PlayerJoin({ onJoin, error, initialPin }) {
+export function PlayerJoin({ onJoin, error, initialPin, initialName }) {
   const [pin, setPin] = useState(initialPin || '');
-  const [name, setName] = useState('');
+  const [name, setName] = useState(initialName || '');
   const [avatar, setAvatar] = useState(null);
   useEffect(() => { if (initialPin) setPin(initialPin); }, [initialPin]);
+  useEffect(() => { if (initialName) setName((n) => n || initialName); }, [initialName]);
   return (
     <Phone>
       <div className="qz-hero">
