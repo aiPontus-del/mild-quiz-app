@@ -463,7 +463,7 @@ app.prepare().then(async () => {
       const quiz = QZ.find(s.quizId) || { id: s.quizId, title: 'Raderat quiz', questions: [] };
       const players = new Map();
       (s.players || []).forEach((p) => players.set(p.id, Object.assign({}, p, { socketId: null, connected: false })));
-      const room = { pin: s.pin, hostToken: s.hostToken || null, quiz, mode: s.mode || 'solo', timeFactor: s.timeFactor || 2, teams: s.teams || noTeams(MIN_TEAMS), hostSocketId: null, hostConnected: false, phase: s.phase, qIndex: s.qIndex || 0, players, answers: new Map(s.answers || []), startedAt: s.startedAt || 0, endsAt: s.endsAt || 0, activeQ: s.activeQ || null, paused: !!s.paused, pausedRemaining: s.pausedRemaining || 0, pausedElapsed: s.pausedElapsed || 0, countN: s.countN || 3, timer: null, countdownT: null, previewT: null, hostGraceT: null };
+      const room = { pin: s.pin, hostToken: s.hostToken || null, quiz, mode: s.mode || 'solo', timeFactor: s.timeFactor || 1, teams: s.teams || noTeams(MIN_TEAMS), hostSocketId: null, hostConnected: false, phase: s.phase, qIndex: s.qIndex || 0, players, answers: new Map(s.answers || []), startedAt: s.startedAt || 0, endsAt: s.endsAt || 0, activeQ: s.activeQ || null, paused: !!s.paused, pausedRemaining: s.pausedRemaining || 0, pausedElapsed: s.pausedElapsed || 0, countN: s.countN || 3, timer: null, countdownT: null, previewT: null, hostGraceT: null };
       rooms.set(room.pin, room);
       scheduleHostGrace(room);
       if (room.phase === 'lobby') for (const p of players.values()) scheduleRemoval(room, p);
@@ -495,7 +495,7 @@ app.prepare().then(async () => {
       await QZ.refresh();
       const pin = makePin(rooms);
       const hostToken = newToken();
-      const room = { pin, hostToken, quiz: getQuiz(quizId), mode: 'solo', timeFactor: 2, teams: noTeams(MIN_TEAMS), hostSocketId: socket.id, hostConnected: true, phase: 'lobby', qIndex: 0, players: new Map(), answers: new Map(), startedAt: 0, endsAt: 0, timer: null, countdownT: null, previewT: null, hostGraceT: null };
+      const room = { pin, hostToken, quiz: getQuiz(quizId), mode: 'solo', timeFactor: 1, teams: noTeams(MIN_TEAMS), hostSocketId: socket.id, hostConnected: true, phase: 'lobby', qIndex: 0, players: new Map(), answers: new Map(), startedAt: 0, endsAt: 0, timer: null, countdownT: null, previewT: null, hostGraceT: null };
       rooms.set(pin, room);
       socket.join(pin); socket.data.pin = pin; socket.data.role = 'host';
       persist(room);

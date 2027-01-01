@@ -143,7 +143,7 @@ Värden väljer spelsätt i lobbyn. Det ligger i `room.mode` och går bara att �
   Den som var ansluten när frågan började räknas, även utan svar. Den som var frånkopplad räknas bara om
   svaret kom in. Lag utan spelare är inte med. Den som inte valt lag vid start, eller kommer sent, hamnar i
   det minsta laget.
-- `shared`: lag med en mobil. Varje spelare är ett lag. Tiden gånger `room.timeFactor`, och rätt svar ger
+- `shared`: lag med en mobil. Varje spelare är ett lag. Tiden gånger `room.timeFactor` (1 om värden inte väljer längre), och rätt svar ger
   1 000 poäng oavsett tid. Sviter och närhetspoäng fungerar som vanligt.
 
 Byte till eller från `shared` tömmer lobbyn, eftersom ett lagnamn inte är ett personnamn. I båda lagspelen

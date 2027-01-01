@@ -801,7 +801,7 @@ describe('Mild Quiz', { concurrency: true }, () => {
     assert.deepEqual((await setUp(host, { teams: 2 })).sizes, [2, 2]);
     for (const bad of [{ teams: 1 }, { teams: 7 }, { teams: 2.5 }, { mode: 'x' }, { timeFactor: 9 }]) {
       const { mode, sizes, timeFactor } = await setUp(host, bad);
-      assert.deepEqual([mode, sizes.length, timeFactor], ['teams', 2, 2]);
+      assert.deepEqual([mode, sizes.length, timeFactor], ['teams', 2, 1]);
     }
     const again = connect();
     players[0].disconnect();
@@ -818,10 +818,11 @@ describe('Mild Quiz', { concurrency: true }, () => {
     assert.ok(!host.log.some((e) => e.event === 'room:setup'), 'spelsättet ändras bara i lobbyn');
   });
 
-  test('lag med en mobil: dubbel tid, inga poäng för snabbhet och delad seger', async () => {
+  test('lag med en mobil: vanlig tid om värden inte väljer mer, inga poäng för snabbhet och delad seger', async () => {
     const { host, players: [person], pin } = await lobby(['Anna']);
     assert.equal((await ask(connect(), 'room:info', { pin })).mode, 'solo');
-    await setUp(host, { mode: 'shared' });
+    assert.equal((await setUp(host, { mode: 'shared' })).timeFactor, 1, 'vanlig tid från början');
+    await setUp(host, { timeFactor: 2 });
     assert.equal((await waitFor(person, 'room:cleared')).why, 'shared');
     assert.equal((await ask(connect(), 'room:info', { pin })).mode, 'shared');
     const [fast, slow] = [connect(), connect()];
