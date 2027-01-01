@@ -135,7 +135,7 @@ function PlayerInner() {
   if (phase === 'join') return <Center><PlayerJoin onJoin={join} error={error} initialPin={again.pin || initialPin} initialName={again.name} /></Center>;
   if (phase === 'waiting' && lobby && setup.mode === 'teams' && (!myTeam || choosing)) return <Center><PlayerTeams sizes={setup.sizes || []} team={team} onPick={(t) => getSocket().emit('player:team', { team: t }, () => setChoosing(false))} /></Center>;
   const waiting = { name, avatar, we, team: myTeam };
-  if (paused && (phase === 'waiting' || phase === 'preview')) return <Center><PlayerWaiting {...waiting} title="Pausad" subtitle="Värden har pausat spelet…" /></Center>;
+  if (paused && (phase === 'waiting' || phase === 'preview')) return <Center><PlayerWaiting {...waiting} title="Pausad" subtitle={waitsFor === 'question' ? `Spelet fortsätter snart. ${you} är med från nästa fråga.` : 'Spelet fortsätter snart.'} /></Center>;
   const late = waitsFor === 'game' ? `Spelet är snart slut. ${you} är med i nästa omgång.` : waitsFor ? `${you} är med från nästa fråga. Titta på storbilden så länge.` : null;
   if (phase === 'waiting') return <Center><PlayerWaiting {...waiting} subtitle={late} onChangeTeam={lobby && myTeam ? () => setChoosing(true) : null} /></Center>;
   if (phase === 'preview') return <Center><PlayerPreview qIndex={q.qIndex} total={q.total} double={q.double} /></Center>;

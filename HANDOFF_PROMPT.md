@@ -107,7 +107,7 @@ ska rättas.
 | Värd till server | `host:create`, `host:resume`, `host:quizzes`, `host:setQuiz`, `host:start`, `host:reveal`, `host:next`, `host:pause`, `host:unpause`, `host:skip`, `host:end`, `host:restart`, `host:reset`, `host:kick`, `host:setup`, `host:team` |
 | Spelare till server | `room:info`, `player:team`, `player:join`, `player:rejoin`, `player:answer` |
 | Server till alla i rummet | `room:setup`, `room:quiz`, `room:reset`, `room:cleared`, `game:countdown`, `game:preview`, `game:question`, `game:paused`, `game:resumed`, `game:over`, `host:left` |
-| Server till bara värden | `host:moved`, `host:available`, `host:quizMissing`, `room:photos`, `game:results`, `room:players`, `game:answered` |
+| Server till bara värden | `host:moved`, `host:available`, `host:quizMissing`, `room:photos`, `game:results`, `room:players`, `game:answered`, `game:empty` |
 | Server till en spelare | `you:locked`, `you:result`, `you:removed`, `you:team` |
 
 Spelare får frågan utan bild och video, och `room:players` går bara till värden. Det är medvetet:
@@ -161,6 +161,13 @@ det, så ett svar försvinner inte när nätet hackar och kan aldrig räknas på
 Mobiler stänger ofta den gamla anslutningen *efter* att den nya har öppnats. Därför måste koden i
 `disconnect` kontrollera att det är spelarens eller värdens aktuella anslutning som stängs. Ta inte bort den
 kontrollen.
+
+### När ingen spelare är kvar
+
+Har värden tagit bort alla, eller har alla varit frånkopplade i fem sekunder, pausas spelet
+(`room.empty`) och storbilden visar koden. Kommer en spelare tillbaka fortsätter spelet av sig självt där
+det var, med poängen kvar. Har det bara kommit nya spelare fortsätter värden med en knapp, och då från
+nästa fråga. Hade värden redan pausat är det fortfarande pausat (`autoPaused` skiljer dem åt).
 
 ### Poäng
 
@@ -246,7 +253,7 @@ npm test
 Testerna startar en lokal server med låtsas-Redis och spelar riktiga omgångar på ungefär 30
 sekunder. De rör inte produktion. Stäng `npm run dev` först, eftersom båda använder `.next`.
 
-Resultatet ska vara 35 godkända och 0 underkända.
+Resultatet ska vara 38 godkända och 0 underkända.
 
 Testerna täcker servern, inte utseendet. Prova ändringar i gränssnittet med ett värdfönster och
 minst två spelare, varav en på en riktig mobil.

@@ -6,7 +6,7 @@ import { Sound } from '@/lib/sound';
 import { loadMap } from '@/components/WorldMap';
 import { Logo, u } from '@/components/ui';
 import { BRAND, C, DISPLAY } from '@/lib/brand';
-import { JoinCorner, PlayerList, HostLobby, HostCountdown, HostPreview, HostQuestion, HostResults, HostWinner } from '@/components/Host';
+import { JoinCorner, PlayerList, HostEmpty, HostLobby, HostCountdown, HostPreview, HostQuestion, HostResults, HostWinner } from '@/components/Host';
 
 const iconBtn = { border: 'none', background: C.cream, color: C.ink, borderRadius: 999, width: u(44), height: u(44), minWidth: 36, minHeight: 36, fontSize: u(20), cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' };
 
@@ -52,6 +52,7 @@ export default function HostPage() {
   const [joinUrl, setJoinUrl] = useState('…');
   const [muted, setMuted] = useState(false);
   const [paused, setPaused] = useState(false);
+  const [empty, setEmpty] = useState(false); // no players left: the game waits
   const [list, setList] = useState(null); // the list of players is open: { chosen }
   const [isFs, setIsFs] = useState(false);
   const [moved, setMoved] = useState(false); // the game is shown in another tab
@@ -82,7 +83,7 @@ export default function HostPage() {
   }
   function applyMeta(res) {
     setPin(res.pin); setQuizzes(res.quizzes); setQuiz(res.quiz); makeQr(res.pin);
-    if (res.token) sessionRef.current = { pin: res.pin, token: res.token };
+    if (res.token) { sessionRef.current = { pin: res.pin, token: res.token }; setEmpty(false); } // a new room
     else if (sessionRef.current) sessionRef.current = { ...sessionRef.current, pin: res.pin };
     try { localStorage.setItem('mq_host', JSON.stringify(sessionRef.current)); } catch (e) {}
   }
@@ -145,6 +146,12 @@ export default function HostPage() {
   }, []);
 
   useEffect(() => {
+    const onEmpty = (d) => setEmpty(d.empty);
+    getSocket().on('game:empty', onEmpty);
+    return () => { getSocket().off('game:empty', onEmpty); };
+  }, []);
+
+  useEffect(() => {
     if (phase !== 'question' || paused) { clearInterval(tick.current); return; }
     const update = () => setTimeLeft(Math.max(0, Math.ceil((q.endsAt - Date.now()) / 1000)));
     update();
@@ -168,7 +175,7 @@ export default function HostPage() {
   const pause = () => s().emit('host:pause');
   const unpause = () => s().emit('host:unpause');
   const skip = () => s().emit('host:skip');
-  const endGame = () => { if (confirm('Avsluta spelet och visa vinnaren nu?')) s().emit('host:end'); };
+  const endGame = () => { if (players.length === 0 || confirm('Avsluta spelet och visa vinnaren nu?')) s().emit('host:end'); };
   const resetGame = () => { if (confirm('Nollställa? Alla spelare måste gå med på nytt.')) s().emit('host:reset'); };
   const toggleMute = () => { const m = !muted; setMuted(m); mutedRef.current = m; Sound.setMuted(m); if (!m) Sound.startMusic(); };
   const toggleFs = () => { if (typeof document === 'undefined') return; if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); };
@@ -192,7 +199,7 @@ export default function HostPage() {
       {phase !== 'lobby' && <JoinCorner pin={pin} qr={qr} joinUrl={joinUrl} />}
       {['preview', 'question', 'results'].includes(phase) && <div className="qz-name" style={{ position: 'absolute', zIndex: 5, left: '50%', transform: 'translateX(-50%)', top: u(35), fontFamily: DISPLAY, fontSize: u(26), lineHeight: 1 }}>{BRAND.name}</div>}
       <div className="qz-tools" style={{ top: u(16), right: u(24), zIndex: 20, display: 'flex', gap: u(8) }}>
-        {inGame && <ControlsMenu paused={paused} onPause={pause} onUnpause={unpause} onSkip={skip} onReveal={reveal} onEnd={endGame} />}
+        {inGame && !empty && <ControlsMenu paused={paused} onPause={pause} onUnpause={unpause} onSkip={skip} onReveal={reveal} onEnd={endGame} />}
         {(inGame || phase === 'results') && <button onClick={() => setList({})} aria-label="Spelare" title="Spelare" style={iconBtn}>👥</button>}
         <button onClick={toggleFs} aria-label="Helskärm" title="Helskärm" style={iconBtn}>{isFs ? '🡼' : '⛶'}</button>
         <button onClick={toggleMute} aria-label="Ljud på/av" title="Ljud på/av" style={iconBtn}>{muted ? '🔇' : '🔊'}</button>
@@ -200,6 +207,7 @@ export default function HostPage() {
       {phase === 'lobby' && <HostLobby pin={pin} joinUrl={joinUrl} qr={qr} players={withPhotos(players)} notice={notice} quiz={quiz} quizzes={quizzes} setup={setup} onSetup={changeSetup} onPickQuiz={pickQuiz} onStart={start} onPlayer={(id) => setList({ chosen: id })} />}
       {list && phase !== 'winner' && <PlayerList players={withPhotos(players)} chosen={list.chosen} setup={setup} onTeam={(id, team) => s().emit('host:team', { id, team })} onKick={(id) => s().emit('host:kick', { id })} onClose={() => setList(null)} />}
       {phase === 'countdown' && <HostCountdown n={count} paused={paused} />}
+      {empty && (inGame || phase === 'results') && <HostEmpty pin={pin} qr={qr} joinUrl={joinUrl} players={withPhotos(players)} shared={setup.mode === 'shared'} onContinue={unpause} onEnd={endGame} />}
       {phase === 'preview' && <HostPreview question={q} qIndex={q.qIndex} total={q.total} paused={paused} muted={muted} />}
       {phase === 'question' && <HostQuestion qIndex={q.qIndex} total={q.total} question={q} timeLeft={timeLeft} timeLimit={q.timeLimit} answeredCount={answered.count} playerCount={answered.total || players.length} paused={paused} muted={muted} />}
       {phase === 'results' && <HostResults question={resultsQuestion} distribution={results.distribution || []} leaderboard={withPhotos(results.leaderboard)} teams={results.teams} mode={setup.mode} onNext={next} isLast={results.isLast} answer={results.answer} unit={results.unit} guesses={withPhotos(results.guesses)} />}
