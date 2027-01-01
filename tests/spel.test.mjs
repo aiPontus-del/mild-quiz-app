@@ -761,11 +761,13 @@ describe('Mild Quiz', { concurrency: true }, () => {
     await sleep(100);
     assert.equal(team(await results(1), 0).points, Math.round(pts(a) / 2));
     host.emit('host:next');
-    // en sen spelare hamnar i det lag som har minst folk kvar och räknas från nästa fråga
+    // en sen spelare väljer lag själv och räknas från nästa fråga
     await waitFor(a, 'game:question', (q) => q.qIndex === 2);
     const late = connect();
     const res = await ask(late, 'player:join', { pin, name: 'Sen' });
-    assert.deepEqual([res.team, res.waitsFor, res.lobby], [0, 'question', false]);
+    assert.deepEqual([res.team, res.waitsFor, res.lobby], [null, 'question', false]);
+    assert.equal((await ask(late, 'player:team', { team: 7 })).ok, false);
+    assert.ok((await ask(late, 'player:team', { team: 0 })).ok);
     assert.equal((await ask(late, 'player:team', { team: 1 })).ok, false, 'lag byts bara före start');
     await round(2, [[a, true]]);
     const three = await results(2);
@@ -816,6 +818,98 @@ describe('Mild Quiz', { concurrency: true }, () => {
     host.emit('host:setup', { mode: 'solo' });
     await sleep(200);
     assert.ok(!host.log.some((e) => e.event === 'room:setup'), 'spelsättet ändras bara i lobbyn');
+  });
+
+  test('den som kommer sent till ett lagspel väljer lag, även ett som är tomt', async () => {
+    const { host, players: [first], pin } = await lobby(['Först']);
+    await setUp(host, { mode: 'teams', teams: 4 });
+    await ask(first, 'player:team', { team: 0 });
+    host.emit('host:start');
+    await waitFor(first, 'game:question');
+    const [late, slow, lucky] = [connect(), connect(), connect()];
+    const joined = await ask(late, 'player:join', { pin, name: 'Sen' });
+    assert.equal(joined.team, null);
+    const slowToken = (await ask(slow, 'player:join', { pin, name: 'Velar' })).token;
+    await ask(lucky, 'player:join', { pin, name: 'Slump' });
+    assert.ok((await ask(late, 'player:team', { team: 2 })).ok);
+    assert.deepEqual([last(late, 'you:in').team, last(late, 'you:in').waitsFor], [2, 'question']);
+    host.emit('host:reveal');
+    const teamsIn = async (i) => (await waitFor(host, 'game:results', (r) => r.qIndex === i)).teams.map((t) => t.id).sort();
+    assert.deepEqual(await teamsIn(0), [0, 2], 'det nya laget syns direkt');
+    // val medan resultatet visas ändrar listan på storbilden
+    host.log = [];
+    assert.ok((await ask(lucky, 'player:team', { team: 'random' })).ok);
+    assert.ok([0, 2].includes(last(lucky, 'you:team').team), 'slumpen väljer bland lagen som spelar');
+
+    // den som inte har valt är inte med, och hindrar ingen annan
+    host.log = [];
+    host.emit('host:next');
+    const two = await waitFor(late, 'game:question', (q) => q.qIndex === 1);
+    assert.equal((await ask(slow, 'player:answer', { key: two.key, answer: answerFor(two, true) })).ok, false);
+    for (const s of [first, late, lucky]) await ask(s, 'player:answer', { key: two.key, answer: answerFor(two, true) });
+    const r = await waitFor(host, 'game:results', (x) => x.qIndex === 1, 1500);
+    assert.deepEqual(r.teams.map((t) => t.id).sort(), [0, 2]);
+    assert.ok(r.teams.every((t) => t.score > 0));
+    assert.ok(!r.leaderboard.some((p) => p.name === 'Velar'));
+
+    // låst mobil: får fortfarande välja. Värden kan också välja åt den.
+    slow.disconnect();
+    const back = connect();
+    const again = await ask(back, 'player:rejoin', { pin, token: slowToken });
+    assert.equal(again.team, null);
+    host.emit('host:next');
+    await waitFor(first, 'game:preview', (q) => q.qIndex === 2);
+    host.emit('host:team', { id: again.playerId, team: 3 });
+    assert.equal((await waitFor(back, 'you:in')).waitsFor, null, 'hinner med frågan som just ska börja');
+    const three = await waitFor(back, 'game:question', (q) => q.qIndex === 2);
+    assert.ok((await ask(back, 'player:answer', { key: three.key, answer: answerFor(three, true) })).ok);
+    host.emit('host:reveal');
+    assert.deepEqual(await teamsIn(2), [0, 2, 3]);
+  });
+
+  test('ensam kvar utan lag: spelet väntar, och fortsätter när laget är valt', async () => {
+    const { host, players: [first], pin } = await lobby(['Först']);
+    await setUp(host, { mode: 'teams', teams: 2 });
+    await ask(first, 'player:team', { team: 0 });
+    host.emit('host:start');
+    await waitFor(first, 'game:question');
+    const late = connect();
+    await ask(late, 'player:join', { pin, name: 'Sen' });
+    host.emit('host:kick', { id: first.playerId });
+    await waitFor(host, 'game:empty', (d) => d.empty, 7000);
+    host.log = [];
+    host.emit('host:unpause');
+    await sleep(200);
+    assert.ok(!host.log.some((e) => e.event === 'game:countdown'), 'ingen har valt lag än');
+    await ask(late, 'player:team', { team: 1 });
+    host.emit('host:unpause');
+    await waitFor(late, 'game:question', (q) => q.qIndex === 1);
+    host.emit('host:reveal');
+    assert.deepEqual((await waitFor(host, 'game:results', (r) => r.qIndex === 1)).teams.map((t) => t.id), [1]);
+  });
+
+  test('borta eller omladdad: laget finns kvar, och den som inte har valt får välja', async () => {
+    const { host, players: [here, chosen, undecided], pin } = await lobby(['Här', 'Vald', 'Ovald']);
+    await setUp(host, { mode: 'teams', teams: 3 });
+    await ask(here, 'player:team', { team: 0 });
+    await ask(chosen, 'player:team', { team: 1 });
+    // mobilen laddas om medan värden har bytt till alla mot alla: den ska ändå veta sitt lag
+    await setUp(host, { mode: 'solo' });
+    chosen.disconnect();
+    const reloaded = connect();
+    assert.equal((await ask(reloaded, 'player:rejoin', { pin, token: chosen.token })).team, 1);
+    await setUp(host, { mode: 'teams' });
+
+    reloaded.disconnect(); undecided.disconnect();
+    await waitFor(host, 'room:players', (d) => d.players.filter((p) => !p.connected).length === 2);
+    host.emit('host:start');
+    await waitFor(here, 'game:question');
+    const [one, two] = [connect(), connect()];
+    assert.equal((await ask(one, 'player:rejoin', { pin, token: chosen.token })).team, 1);
+    assert.equal((await ask(two, 'player:rejoin', { pin, token: undecided.token })).team, null);
+    assert.ok((await ask(two, 'player:team', { team: 2 })).ok);
+    host.emit('host:reveal');
+    assert.deepEqual((await waitFor(host, 'game:results')).teams.map((t) => t.id).sort(), [0, 1, 2]);
   });
 
   test('lag med en mobil: vanlig tid om värden inte väljer mer, inga poäng för snabbhet och delad seger', async () => {

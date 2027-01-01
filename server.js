@@ -62,7 +62,9 @@ const isPhoto = (avatar) => !!avatar && avatar.startsWith('data:');
 const smallAvatar = (p) => (isPhoto(p.avatar) ? null : p.avatar || null);
 // Every player has a first question, p.from. Somebody who joins in the middle of a
 // game waits for the next one, and is not in any list or count until then.
-const AWAY = 1e9; // offline when the game started: gets a first question when they come back
+const AWAY = 1e9; // no first question yet: offline when the game started, or has not chosen a team
+// Joined during a team game and has not chosen a team: is not in the game until then
+const mustChoose = (room, p) => room.mode === 'teams' && room.phase !== 'lobby' && p.team == null;
 const isPlaying = (room, p) => room.phase === 'lobby' || (p.from || 0) <= room.qIndex;
 const playing = (room) => [...room.players.values()].filter((p) => isPlaying(room, p));
 const firstQuestion = (room) => (['lobby', 'countdown', 'preview'].includes(room.phase) ? room.qIndex : room.qIndex + 1);
@@ -74,18 +76,23 @@ function waitsFor(room, p) {
 function publicPlayers(room, list = [...room.players.values()]) {
   return list.map((p) => ({ id: p.id, name: p.name, initial: p.initial, color: p.color, avatar: smallAvatar(p), score: p.score, streak: p.streak, connected: p.connected !== false, waiting: !isPlaying(room, p), team: room.mode === 'teams' ? p.team : undefined }));
 }
-function leaderboard(room) { return publicPlayers(room, playing(room)).sort((a, b) => b.score - a.score); }
+function leaderboard(room, list = playing(room)) { return publicPlayers(room, list).sort((a, b) => b.score - a.score); }
 
 // ---- teams (mode 'teams'): a player's team is p.team, null until it is chosen ----
 const noTeams = (n) => Array.from({ length: n }, () => ({ score: 0, points: 0 }));
 const teamSizes = (room) => room.teams.map((_, i) => [...room.players.values()].filter((p) => p.team === i && p.connected).length);
 const hasTeam = (room, i) => Number.isInteger(i) && !!room.teams[i];
+// Is in the next question. Their team is already on the screen, with 0 points, so that
+// everybody can see that it is in the game.
+const isComing = (room, p) => p.connected && waitsFor(room, p) === 'question';
 // A team without players is not in the game. One that has lost them keeps its points.
-const isActive = (room, i) => room.teams[i].score > 0 || playing(room).some((p) => p.team === i);
+const isActive = (room, i) => room.teams[i].score > 0 || [...room.players.values()].some((p) => p.team === i && (isPlaying(room, p) || isComing(room, p)));
 function smallestTeam(room) {
   const sizes = teamSizes(room);
   let ids = room.teams.map((_, i) => i);
-  if (room.phase !== 'lobby' && ids.some((i) => isActive(room, i))) ids = ids.filter((i) => isActive(room, i));
+  // during a game: one of the teams that play, unless there is only one
+  const active = ids.filter((i) => isActive(room, i));
+  if (room.phase !== 'lobby' && active.length >= MIN_TEAMS) ids = active;
   const least = Math.min(...ids.map((i) => sizes[i]));
   ids = ids.filter((i) => sizes[i] === least);
   return ids[Math.floor(Math.random() * ids.length)];
@@ -144,6 +151,15 @@ app.prepare().then(async () => {
     p.team = team;
     if (p.socketId) io.to(p.socketId).emit('you:team', { team });
   }
+  // A team for somebody who joined during the game: now they get a first question
+  function enterTeam(room, p, team) {
+    setTeam(room, p, team);
+    const socket = p.connected && io.sockets.sockets.get(p.socketId);
+    if (!socket) return; // gets it when the phone is back
+    p.from = firstQuestion(room);
+    socket.emit('you:in', joined(room, p));
+    emitCurrentToPlayer(socket, room, p);
+  }
   // Players never render the question image/video — only the host screen does.
   const sendQuestion = (room, ev, full) => {
     const slim = Object.assign({}, full); delete slim.image; delete slim.video;
@@ -178,6 +194,8 @@ app.prepare().then(async () => {
   const standings = (room) => (room.mode === 'teams' ? { teams: teamStandings(room) } : {});
   function resultsSnapshot(room) {
     const q = currentQ(room);
+    // one phone per team: a team that waits for the next question is shown too
+    const lb = leaderboard(room, room.mode === 'shared' ? [...room.players.values()].filter((p) => isPlaying(room, p) || isComing(room, p)) : undefined);
     if (isNearest(q)) {
       const guesses = [];
       for (const p of room.players.values()) {
@@ -185,7 +203,7 @@ app.prepare().then(async () => {
         if (a != null) guesses.push({ id: p.id, name: p.name, initial: p.initial, color: p.color, avatar: smallAvatar(p), guess: a.answer, dist: missBy(a.answer, q), points: p.last ? p.last.points : 0, team: room.mode === 'teams' ? p.team : undefined });
       }
       guesses.sort((x, y) => x.dist - y.dist);
-      return { qIndex: room.qIndex, type: q.type, answer: q.answer, unit: q.unit || null, area: q.area, place: q.place, guesses, leaderboard: leaderboard(room), ...standings(room), isLast: room.qIndex + 1 >= room.quiz.questions.length, double: q.double };
+      return { qIndex: room.qIndex, type: q.type, answer: q.answer, unit: q.unit || null, area: q.area, place: q.place, guesses, leaderboard: lb, ...standings(room), isLast: room.qIndex + 1 >= room.quiz.questions.length, double: q.double };
     }
     const dist = q.choices.map(() => 0);
     for (const [id, a] of room.answers.entries()) {
@@ -194,7 +212,7 @@ app.prepare().then(async () => {
       if (q.type === 'order') sel.forEach((i, at) => { if (i === q.correct[at]) dist[at] += 1; });
       else sel.forEach((i) => { if (dist[i] != null) dist[i] += 1; });
     }
-    return { qIndex: room.qIndex, correct: q.correct, type: q.type, choices: q.choices, facts: q.facts, distribution: dist, leaderboard: leaderboard(room), ...standings(room), isLast: room.qIndex + 1 >= room.quiz.questions.length, double: q.double };
+    return { qIndex: room.qIndex, correct: q.correct, type: q.type, choices: q.choices, facts: q.facts, distribution: dist, leaderboard: lb, ...standings(room), isLast: room.qIndex + 1 >= room.quiz.questions.length, double: q.double };
   }
 
   function startCountdown(room, nextIdx) {
@@ -352,7 +370,7 @@ app.prepare().then(async () => {
   // ---- a game without players waits (room.empty) instead of playing on by itself ----
   // autoPaused: the game paused itself, so it also goes on by itself when a player is
   // back. If the host had paused it, it stays paused.
-  const online = (room) => [...room.players.values()].filter((p) => p.connected);
+  const online = (room) => [...room.players.values()].filter((p) => p.connected && !mustChoose(room, p));
   function setEmpty(room, empty) {
     clearTimeout(room.emptyT); room.emptyT = null;
     if (!empty) room.autoPaused = false;
@@ -443,7 +461,7 @@ app.prepare().then(async () => {
     sendPlayers(room, []);
   }
   // What a phone needs to know when it joins or comes back
-  const joined = (room, p) => ({ ok: true, playerId: p.id, token: p.token, name: p.name, avatar: p.avatar || null, waitsFor: waitsFor(room, p), lobby: room.phase === 'lobby', setup: setupOf(room), team: room.mode === 'teams' ? p.team : null });
+  const joined = (room, p) => ({ ok: true, playerId: p.id, token: p.token, name: p.name, avatar: p.avatar || null, waitsFor: waitsFor(room, p), lobby: room.phase === 'lobby', setup: setupOf(room), team: p.team });
 
   function scheduleHostGrace(room) {
     if (room.hostGraceT) clearTimeout(room.hostGraceT);
@@ -574,20 +592,22 @@ app.prepare().then(async () => {
       const room = hostRoom();
       const player = room && room.players.get(id);
       if (!player || room.mode !== 'teams' || !hasTeam(room, team)) return;
-      setTeam(room, player, team);
+      if (mustChoose(room, player)) enterTeam(room, player, team); else setTeam(room, player, team);
       sendSetup(room);
       sendPlayers(room);
+      if (room.phase === 'results') emitCurrentToHost(socket, room); // the list on the screen
       persist(room);
     });
     socket.on('player:team', ({ team } = {}, cb) => {
       const room = rooms.get(socket.data.pin);
       const player = room && room.players.get(socket.data.playerId);
-      const ok = !!player && room.mode === 'teams' && room.phase === 'lobby' && (team === 'random' || hasTeam(room, team));
+      const ok = !!player && room.mode === 'teams' && (room.phase === 'lobby' || mustChoose(room, player)) && (team === 'random' || hasTeam(room, team));
       if (ok) {
         if (team === 'random') { player.team = null; team = smallestTeam(room); }
-        setTeam(room, player, team);
+        if (mustChoose(room, player)) enterTeam(room, player, team); else setTeam(room, player, team);
         sendSetup(room);
         sendPlayers(room);
+        if (room.phase === 'results' && room.hostSocketId) io.to(room.hostSocketId).emit('game:results', resultsSnapshot(room)); // the new team
         persist(room);
       }
       if (typeof cb === 'function') cb({ ok });
@@ -610,8 +630,8 @@ app.prepare().then(async () => {
       }
       room.teams = noTeams(room.teams.length);
       if (room.mode === 'teams') {
-        // those who haven't chosen fill up the smallest teams
-        for (const p of room.players.values()) if (p.team == null) setTeam(room, p, smallestTeam(room));
+        // those who haven't chosen fill up the smallest teams (who is offline chooses when back)
+        for (const p of room.players.values()) if (p.team == null && p.connected) setTeam(room, p, smallestTeam(room));
         sendPlayers(room);
       }
       startCountdown(room, 0);
@@ -710,7 +730,7 @@ app.prepare().then(async () => {
       const id = newId(); const token = newToken();
       const av = cleanAvatar(avatar);
       const player = { id, name: clean, initial: clean[0].toUpperCase(), color: colorFor(clean), avatar: av, score: 0, streak: 0, token, from: firstQuestion(room), team: null, socketId: socket.id, connected: true };
-      if (room.mode === 'teams' && room.phase !== 'lobby') player.team = smallestTeam(room);
+      if (mustChoose(room, player)) player.from = AWAY; // chooses a team first
       room.players.set(id, player);
       socket.join(room.pin); socket.data.pin = room.pin; socket.data.role = 'player'; socket.data.playerId = id;
       persist(room);
@@ -727,7 +747,7 @@ app.prepare().then(async () => {
       if (!player) return cb && cb({ error: 'Du har varit borta ett tag. Gå med igen.', joinAgain: true });
       if (player.removeT) { clearTimeout(player.removeT); player.removeT = null; }
       player.socketId = socket.id; player.connected = true;
-      if (player.from === AWAY) { player.from = firstQuestion(room); persist(room); }
+      if (player.from === AWAY && !mustChoose(room, player)) { player.from = firstQuestion(room); persist(room); }
       socket.join(room.pin); socket.data.pin = room.pin; socket.data.role = 'player'; socket.data.playerId = player.id;
       cb && cb(joined(room, player));
       sendPlayers(room);

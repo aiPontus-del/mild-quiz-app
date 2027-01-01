@@ -75,7 +75,7 @@ export function PlayerList({ players, chosen, setup, onKick, onTeam, onClose }) 
               <Avatar avatar={p.avatar} initial={p.initial} color={p.color} size={36} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={oneLine}>{p.name}</div>
-                {(!p.connected || p.waiting) && <div style={{ fontSize: 15, fontWeight: 600, color: C.brown }}>{p.connected ? 'Väntar på att få börja' : 'Frånkopplad'}</div>}
+                {(!p.connected || p.waiting) && <div style={{ fontSize: 15, fontWeight: 600, color: C.brown }}>{!p.connected ? 'Frånkopplad' : teams && p.team == null ? 'Väljer lag på mobilen' : 'Väntar på att få börja'}</div>}
               </div>
               {teams && sure !== p.id && (
                 <select aria-label={`Lag för ${p.name}`} value={p.team ?? ''} onChange={(e) => onTeam(p.id, Number(e.target.value))}
@@ -430,10 +430,12 @@ export function HostLobby({ pin, joinUrl, players, quiz, quizzes, notice, setup,
 
 // Everybody has left or been removed, or has lost the connection. Covers the game, which is paused.
 export function HostEmpty({ pin, qr, joinUrl, players, shared, onContinue, onEnd }) {
-  const here = players.filter((p) => p.connected);
+  const here = players.filter((p) => p.connected && p.team !== null); // null: has not chosen a team yet
   const lost = players.length > 0 && !here.length;
   const [heading, text] = here.length
     ? [`${here.length} ${here.length === 1 ? (shared ? 'nytt lag' : 'ny spelare') : (shared ? 'nya lag' : 'nya spelare')}`, 'Tryck på Fortsätt när alla är med.']
+    : players.some((p) => p.connected)
+      ? ['Väljer lag på mobilen', 'Spelet kan fortsätta när någon har valt lag.']
     : lost
       ? ['Ingen är ansluten', 'Spelet är pausat och poängen är kvar. Det fortsätter när någon är tillbaka.']
       : [shared ? 'Inga lag kvar' : 'Inga spelare kvar', `Spelet är pausat. Gå med här, så är ${shared ? 'ni' : 'du'} med från nästa fråga.`];
