@@ -67,11 +67,12 @@ export function Phone({ children, bg = C.ground, fg = C.cream }) {
   );
 }
 
-export function Avatar({ avatar, initial, color, size = 26 }) {
+// bg: behind the emoji, used for the teams' colours
+export function Avatar({ avatar, initial, color, bg, size = 26 }) {
   const base = { width: size, height: size, borderRadius: '50%', flex: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' };
   const font = (k) => `calc(${css(size)} * ${k})`;
   if (avatar && avatar.startsWith('data:')) return <img src={avatar} alt="" style={{ ...base, objectFit: 'cover' }} />;
-  if (avatar) return <span style={{ ...base, fontSize: font(0.62), background: C.sand }}>{avatar}</span>;
+  if (avatar) return <span style={{ ...base, fontSize: font(0.62), background: bg || C.sand }}>{avatar}</span>;
   return <span style={{ ...base, color: '#fff', fontSize: font(0.5), fontWeight: 800, background: color }}>{initial}</span>;
 }
 
