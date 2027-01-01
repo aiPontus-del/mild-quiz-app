@@ -1,7 +1,8 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Arch, Avatar, DoubleBadge, Flips, Media, Shape, u } from './ui';
 import WorldMap, { Pin } from './WorldMap';
+import { useLook } from './Studio';
 import { SHAPES, YES_NO } from '@/lib/game';
 import { BRAND, C, DISPLAY } from '@/lib/brand';
 import { MIN_TEAMS, TIME_FACTORS, TEAMS, ranked } from '@/lib/teams';
@@ -9,6 +10,8 @@ import { MIN_TEAMS, TIME_FACTORS, TEAMS, ranked } from '@/lib/teams';
 const big = { fontFamily: DISPLAY, fontWeight: 400, margin: 0 };
 const button = { ...big, border: 'none', cursor: 'pointer', background: C.mustard, color: C.ink, borderRadius: u(18), boxShadow: `0 ${u(8)} 0 ${C.mustardDark}`, whiteSpace: 'nowrap' };
 const quiet = { border: `2px solid ${C.cream}`, background: C.ground, color: C.cream, borderRadius: 999, padding: `${u(7)} ${u(16)}`, fontSize: `max(13px, ${u(17)})`, fontWeight: 700, cursor: 'pointer', textDecoration: 'none', whiteSpace: 'nowrap', lineHeight: 1.2 };
+// In the studio boxes get a lower edge, as if they were thick. --lift is 0 on an upright phone, which has no studio.
+const thick = (color, h = 7) => `0 calc(var(--u) * var(--lift) * ${h}) 0 color-mix(in srgb, ${color} 62%, #000), 0 calc(var(--u) * var(--lift) * ${h * 2}) calc(var(--u) * var(--lift) * 22) rgba(0,0,0,calc(var(--lift) * .35))`;
 const card = { background: C.cream, color: C.ink };
 // Long texts get smaller letters: sizes for up to the given number of characters.
 // width is the room for the text, so that the longest word fits on one row.
@@ -28,7 +31,7 @@ function Band({ children, style, className = '' }) {
 }
 // The question in a frame like an old TV
 function Screen({ children, style }) {
-  return <div style={{ ...card, border: `${u(14)} solid ${C.mustard}`, borderRadius: u(52), padding: `${u(26)} calc(var(--side) * .75)`, display: 'flex', flexDirection: 'column', gap: u(16), minWidth: 0, ...style }}>{children}</div>;
+  return <div style={{ ...card, border: `${u(14)} solid ${C.mustard}`, borderRadius: u(52), padding: `${u(26)} calc(var(--side) * .75)`, display: 'flex', flexDirection: 'column', gap: u(16), minWidth: 0, boxShadow: thick(C.mustard, 9), ...style }}>{children}</div>;
 }
 
 // The code stays in the corner during the whole game, for those who come late
@@ -107,7 +110,7 @@ function OptionTile({ i, text, type }) {
   const tf = type === 'truefalse';
   const s = tf ? YES_NO[i] : SHAPES[i];
   return (
-    <div style={{ flex: 1, display: 'flex', alignItems: 'center', borderRadius: u(18), overflow: 'hidden', background: s.color, color: s.fg, minHeight: u(84), animation: 'qzRise .38s ease both', animationDelay: `${i * 70}ms` }}>
+    <div style={{ flex: 1, display: 'flex', alignItems: 'center', borderRadius: u(18), overflow: 'hidden', background: s.color, color: s.fg, minHeight: u(84), boxShadow: thick(s.color), animation: 'qzRise .38s ease both', animationDelay: `${i * 70}ms` }}>
       <div style={{ width: u(108), flex: 'none', alignSelf: 'stretch', background: 'rgba(0,0,0,.16)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: u(60), fontWeight: 800 }}>
         {tf ? s.mark : <Shape index={i} size={u(64)} />}
       </div>
@@ -184,7 +187,7 @@ function OrderResults({ question, distribution }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: u(12) }}>
       <span style={{ fontSize: u(24), fontWeight: 800 }}>Rätt ordning</span>
       {question.correct.map((c, i) => (
-        <div key={c} style={{ display: 'flex', alignItems: 'center', gap: u(18), padding: `${u(14)} ${u(22)}`, borderRadius: u(16), background: SHAPES[c].color, color: SHAPES[c].fg, animation: 'qzRise .4s ease both', animationDelay: `${i * 250}ms` }}>
+        <div key={c} style={{ display: 'flex', alignItems: 'center', gap: u(18), padding: `${u(14)} ${u(22)}`, borderRadius: u(16), background: SHAPES[c].color, color: SHAPES[c].fg, boxShadow: thick(SHAPES[c].color, 5), animation: 'qzRise .4s ease both', animationDelay: `${i * 250}ms` }}>
           <span style={{ ...big, fontSize: u(32) }}>{i + 1}</span>
           <span style={{ flex: 1, fontSize: u(25), fontWeight: 800, lineHeight: 1.15 }}>{question.choices[c]}</span>
           {question.facts && question.facts[i] && <span style={{ ...big, fontSize: u(26) }}>{question.facts[i]}</span>}
@@ -198,27 +201,134 @@ function OrderResults({ question, distribution }) {
 const MODE_NAMES = [['solo', 'Alla mot alla'], ['teams', 'Lag med var sin mobil'], ['shared', 'Lag med en mobil']];
 const TIME_NAMES = { 1: 'Vanlig tid', 2: 'Dubbel tid', 3: 'Tredubbel tid' };
 
-// How we play. What only matters in one of the ways is shown only there.
-function ModePicker({ setup, onSetup }) {
-  const pick = { ...card, fontFamily: 'inherit', fontWeight: 800, fontSize: `max(14px, ${u(18)})`, padding: `${u(7)} ${u(10)}`, borderRadius: u(12), border: 'none', cursor: 'pointer' };
+// The quizzes in a list that opens, with the number of questions in each
+function QuizPicker({ quiz, quizzes, onPick }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef(null);
+  const count = (q) => q.count ?? (q.questions && q.questions.length);
+  const close = () => { setOpen(false); box.current?.querySelector('button')?.focus(); };
+  useEffect(() => { if (open) (box.current.querySelector('[aria-selected="true"]') || box.current.querySelector('[role="option"]'))?.focus(); }, [open]);
+  const keys = (e) => {
+    if (e.key === 'Escape') { close(); return; }
+    const all = [...box.current.querySelectorAll('[role="option"]')], at = all.indexOf(document.activeElement);
+    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: all.length - 1 }[e.key];
+    if (to !== undefined && all[to]) { e.preventDefault(); all[to].focus(); }
+  };
+  const row = { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: u(14), width: '100%', border: 'none', background: 'transparent', color: C.ink, cursor: 'pointer', textAlign: 'left', borderRadius: u(12), padding: `${u(10)} ${u(14)}`, fontSize: `max(15px, ${u(20)})`, fontWeight: 800, lineHeight: 1.2, textDecoration: 'none' };
   return (
-    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: u(10) }}>
-      <div role="group" aria-label="Spelsätt" style={{ display: 'flex', background: C.deep, borderRadius: u(14), padding: u(4), gap: u(4) }}>
-        {MODE_NAMES.map(([mode, label]) => {
-          const on = setup.mode === mode;
-          return <button key={mode} aria-pressed={on} onClick={() => !on && onSetup({ mode })} style={{ border: 'none', cursor: 'pointer', borderRadius: u(11), padding: `${u(7)} ${u(13)}`, fontSize: `max(12px, ${u(18)})`, lineHeight: 1.2, fontWeight: 800, background: on ? C.mustard : 'transparent', color: on ? C.ink : C.cream }}>{label}</button>;
-        })}
+    <div ref={box} className="qz-quiz" onKeyDown={open ? keys : undefined}>
+      <button onClick={() => setOpen((o) => !o)} aria-haspopup="listbox" aria-expanded={open} aria-label={`Välj quiz. ${quiz.title || 'Inget valt'}`}
+        style={{ ...card, border: 'none', cursor: 'pointer', width: '100%', height: '100%', borderRadius: u(12), padding: `0 ${u(14)}`, display: 'flex', alignItems: 'center', gap: u(10), fontSize: `max(15px, ${u(20)})`, fontWeight: 800, boxShadow: thick(C.sand, 4) }}>
+        <span style={{ ...oneLine, flex: 1, textAlign: 'left' }}>{quiz.title || 'Välj quiz…'}</span><span aria-hidden="true">▾</span>
+      </button>
+      {open && (
+        <>
+          <div onClick={close} style={{ position: 'fixed', inset: 0, zIndex: 25 }} />
+          <div style={{ ...card, position: 'absolute', zIndex: 26, top: 'calc(100% + 8px)', right: 0, width: u(380), maxWidth: 'calc(100vw - 24px)', borderRadius: u(18), padding: u(10), boxShadow: '0 18px 50px -14px rgba(0,0,0,.6)' }}>
+            <div role="listbox" aria-label="Välj quiz" className="qz-scroll" style={{ maxHeight: `min(60vh, ${u(400)})` }}>
+              {quizzes.map((q) => (
+                <button key={q.id} role="option" aria-selected={q.id === quiz.id} onClick={() => { onPick(q.id); close(); }} style={{ ...row, background: q.id === quiz.id ? C.mustard : 'transparent' }}>
+                  <span style={{ minWidth: 0 }}>{q.title}</span><span style={{ fontSize: `max(13px, ${u(16)})`, fontWeight: 700, whiteSpace: 'nowrap' }}>{count(q)} {count(q) === 1 ? 'fråga' : 'frågor'}</span>
+                </button>
+              ))}
+            </div>
+            <div style={{ height: 2, background: C.sand, margin: `${u(8)} ${u(6)}` }} />
+            <a href="/admin" target="mild-admin" onClick={close} style={row}><span>＋ Skapa eller redigera quiz</span></a>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+const MODE_HOW = { solo: 'Var och en samlar egna poäng', teams: 'Alla svarar, laget får snittet', shared: 'Laget svarar tillsammans på en mobil' };
+
+// How we play. What only matters in one of the ways is shown only there.
+function ModeDialog({ setup, studio, onSetup, onClose }) {
+  const [mode, setMode] = useState(setup.mode);
+  const [teams, setTeams] = useState(setup.sizes ? setup.sizes.length : 4);
+  const [time, setTime] = useState(setup.timeFactor);
+  useEffect(() => {
+    const esc = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, []);
+  const done = () => {
+    const d = {};
+    if (mode !== setup.mode) d.mode = mode;
+    if (mode === 'teams' && teams !== setup.sizes?.length) d.teams = teams;
+    if (mode === 'shared' && time !== setup.timeFactor) d.timeFactor = time;
+    if (Object.keys(d).length) onSetup(d);
+    onClose();
+  };
+  const pick = (on) => ({ border: 'none', cursor: 'pointer', borderRadius: 14, background: on ? C.mustard : C.sand, color: C.ink, fontWeight: 800, boxShadow: on ? `0 4px 0 ${C.mustardDark}` : 'none' });
+  const choices = (label, list, value, set) => (
+    <div role="group" aria-label={label} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+      <span style={{ fontSize: 18, fontWeight: 800 }}>{label}</span>
+      <span style={{ display: 'flex', gap: 8 }}>{list.map(([v, text]) => <button key={v} aria-pressed={v === value} onClick={() => set(v)} style={{ ...pick(v === value), padding: '10px 15px', fontSize: 17 }}>{text}</button>)}</span>
+    </div>
+  );
+  return (
+    <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 40, background: 'rgba(11,44,38,.75)', display: 'flex', padding: 16, overflow: 'auto' }}>
+      <div role="dialog" aria-modal="true" aria-label="Spelsätt" onClick={(e) => e.stopPropagation()} style={{ ...card, margin: 'auto', width: 540, maxWidth: '100%', borderRadius: 24, padding: '22px 24px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <h2 style={{ ...big, fontSize: 28, marginBottom: 4 }}>Hur vill ni spela?</h2>
+        {MODE_NAMES.map(([m, label]) => (
+          <button key={m} autoFocus={m === setup.mode} aria-pressed={m === mode} onClick={() => setMode(m)} style={{ ...pick(m === mode), textAlign: 'left', padding: '11px 18px', fontSize: 20, lineHeight: 1.25 }}>{label}<span style={{ display: 'block', fontSize: 16, fontWeight: 600 }}>{MODE_HOW[m]}</span></button>
+        ))}
+        {mode === 'teams' && choices('Antal lag', TEAMS.slice(MIN_TEAMS - 1).map((_, i) => [i + MIN_TEAMS, i + MIN_TEAMS]), teams, setTeams)}
+        {mode === 'shared' && choices('Svarstid', TIME_FACTORS.map((f) => [f, TIME_NAMES[f]]), time, setTime)}
+        <button onClick={done} style={{ ...big, alignSelf: 'center', marginTop: 6, border: 'none', cursor: 'pointer', background: C.mustard, color: C.ink, borderRadius: 16, padding: '12px 44px', fontSize: 24, boxShadow: `0 6px 0 ${C.mustardDark}` }}>Klar</button>
+        <div style={{ borderTop: studio.tall ? 'none' : `2px solid ${C.sand}`, marginTop: 8, paddingTop: studio.tall ? 0 : 12 }}>
+          {!studio.tall && choices('3D-grafik', [[true, 'På'], [false, 'Av']], studio.wanted, studio.turn)}
+          {studio.state === 'slow' && <p style={{ margin: '8px 0 0', fontSize: 15, fontWeight: 600 }}>3D stängdes av för att datorn inte hann med. Studion visas rakt framifrån i stället.</p>}
+          {studio.state === 'failed' && <p style={{ margin: '8px 0 0', fontSize: 15, fontWeight: 600 }}>3D går inte att visa på den här datorn. Studion visas rakt framifrån i stället.</p>}
+        </div>
       </div>
-      {setup.mode === 'teams' && (
-        <select aria-label="Antal lag" value={setup.sizes.length} onChange={(e) => onSetup({ teams: Number(e.target.value) })} style={pick}>
-          {TEAMS.slice(MIN_TEAMS - 1).map((_, i) => <option key={i} value={i + MIN_TEAMS}>{i + MIN_TEAMS} lag</option>)}
-        </select>
+    </div>
+  );
+}
+
+// A player as a figure in the studio: drawn by lib/studio3d.js, or as a picture of the same
+// figure from the front with the face on top. public/studio has one picture per colour.
+function Body({ p, h, mood, delay = 0, ...data }) {
+  const flat = useLook() === 'flat', gone = p.connected === false;
+  return (
+    <span data-3d="fig" data-key={p.id} data-mood={mood} data-delay={delay} {...data} style={{ position: 'absolute', bottom: 0, left: '50%', width: u(h * 0.6), marginLeft: u(h * -0.3), height: u(h) }}>
+      {flat && (
+        <span className={mood === 'glad' ? 'qz-glad' : undefined} style={{ position: 'absolute', inset: 0, display: 'block', opacity: gone ? .6 : 1, animation: `qzDrop .6s cubic-bezier(.3,1.2,.5,1) ${delay}s both` }}>
+          <img src={`/studio/figur-${(p.color || C.red).slice(1).toLowerCase()}${mood === 'glad' ? '-glad' : ''}.webp`} alt="" style={{ position: 'absolute', left: '50%', bottom: u(h * -0.04), width: u(h), height: u(h * 1.28), marginLeft: u(h * -0.5), filter: gone ? 'grayscale(1)' : undefined }} />
+          <span style={{ position: 'absolute', left: '50%', bottom: u(h * 0.472), marginLeft: u(h * -0.24), display: 'flex' }}><Avatar avatar={p.avatar} initial={p.initial} color={p.color} bg={p.bg} size={u(h * 0.48)} /></span>
+        </span>
       )}
-      {setup.mode === 'shared' && (
-        <select aria-label="Svarstid" value={setup.timeFactor} onChange={(e) => onSetup({ timeFactor: Number(e.target.value) })} style={pick}>
-          {TIME_FACTORS.map((f) => <option key={f} value={f}>{TIME_NAMES[f]}</option>)}
-        </select>
-      )}
+    </span>
+  );
+}
+// h is the height of the figure and w the room for the name
+function Figure({ p, w, h, font = 15, onClick, title, ...data }) {
+  const Tag = onClick ? 'button' : 'div';
+  return (
+    <Tag onClick={onClick} title={title} style={{ position: 'relative', border: 'none', background: 'none', padding: 0, width: u(w), height: u(h + font * 0.5), cursor: onClick ? 'pointer' : undefined, flex: 'none' }}>
+      <span style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: u(h) }}><Body p={p} h={h} {...data} /></span>
+      <span style={{ ...card, ...oneLine, position: 'absolute', bottom: 0, left: '50%', transform: 'translateX(-50%)', maxWidth: '97%', borderRadius: u(6), padding: `${u(font * 0.18)} ${u(font * 0.45)}`, fontSize: u(font), fontWeight: 800, lineHeight: 1.15, boxShadow: thick(C.sand, 2) }}>{p.name}{p.connected === false && ' (borta)'}</span>
+    </Tag>
+  );
+}
+// The coloured box that a team or a winner stands on
+const Block = ({ id, color, style, children, ...data }) => <div className="qz-block" data-3d="block" data-key={id} data-color={color} {...data} style={{ '--block': color, ...style }}>{children}</div>;
+const MANY = 42; // more than this is easier to read as a list of names
+
+// All figures in one to three rows
+function Panel({ players, shared, onPlayer }) {
+  const n = players.length, rows = n <= 10 ? 1 : n <= 22 ? 2 : 3, per = Math.ceil(n / rows);
+  const w = Math.min(shared ? 160 : 104, 800 / per), h = Math.min([0, 124, 90, 66][rows], w * (shared ? 1.2 : 1.4));
+  return (
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: u(3), alignItems: 'center' }}>
+      {Array.from({ length: rows }).map((_, k) => rows - 1 - k).map((k) => (
+        <div key={k} style={{ display: 'flex', justifyContent: 'center', position: 'relative' }}>
+          {k > 0 && <span className="qz-shelf" aria-hidden="true" style={{ top: u(h - 1) }} />}
+          {players.slice(k * per, (k + 1) * per).map((p) => <Figure key={p.id} p={p} w={w} h={h} font={[0, 17, 15, 12.5][rows]} data-row="" onClick={() => onPlayer(p.id)} title={`Ta bort ${p.name}`} />)}
+        </div>
+      ))}
     </div>
   );
 }
@@ -232,6 +342,25 @@ function LobbyTeams({ players, sizes, onPlayer }) {
   );
   const group = { display: 'flex', flexWrap: 'wrap', gap: u(5), alignContent: 'flex-start' };
   const undecided = players.filter((p) => p.team == null);
+  const d3 = useLook(), N = sizes.length, col = 740 / N - 8, most = Math.max(1, ...sizes);
+  const rows = col / most >= 50 ? 1 : 2, w = Math.min(100, col / Math.ceil(most / rows)), h = Math.min(rows === 1 ? 104 : 74, w * 1.35);
+  if (d3 && w >= 40) {
+    return (
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: u(8) }}>
+        {undecided.length > 0 && <div style={{ ...group, alignItems: 'center' }}><span style={{ fontSize: u(17), fontWeight: 700 }}>Väljer lag:</span>{undecided.map(name)}</div>}
+        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${N}, minmax(0,1fr))`, gap: u(8), alignItems: 'end' }}>
+          {sizes.map((n, i) => (
+            <div key={i} style={{ minWidth: 0 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', position: 'relative', zIndex: 1, marginBottom: u(-4) }}>
+                {players.filter((p) => p.team === i).map((p) => <Figure key={p.id} p={p} w={w} h={h} font={w < 60 ? 12 : 14} onClick={() => onPlayer(p.id)} title={`Flytta eller ta bort ${p.name}`} />)}
+              </div>
+              <Block id={i} color={TEAMS[i].color} style={{ color: TEAMS[i].fg, height: u(42), padding: `0 ${u(12)}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: u(6), fontSize: u(N > 4 ? 15 : 18), fontWeight: 800 }}><span style={oneLine}>{TEAMS[i].emoji} {N > 4 ? TEAMS[i].name.split(' ')[1] : TEAMS[i].name}</span><span>{n}</span></Block>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="qz-scroll" style={{ flex: 1, minWidth: 0, maxHeight: u(214), display: 'flex', flexDirection: 'column', gap: u(8) }}>
       {undecided.length > 0 && <div style={{ ...group, alignItems: 'center' }}><span style={{ fontSize: u(17), fontWeight: 700 }}>Väljer lag:</span>{undecided.map(name)}</div>}
@@ -247,7 +376,9 @@ function LobbyTeams({ players, sizes, onPlayer }) {
   );
 }
 
-export function HostLobby({ pin, joinUrl, players, quiz, quizzes, notice, setup, onSetup, onPickQuiz, onStart, onPlayer, qr }) {
+export function HostLobby({ pin, joinUrl, players, quiz, quizzes, notice, setup, studio, onSetup, onPickQuiz, onStart, onPlayer, qr }) {
+  const d3 = useLook();
+  const [how, setHow] = useState(false); // the dialog for how we play is open
   const shared = setup.mode === 'shared';
   const n = players.length;
   const here = players.filter((p) => p.connected).length;
@@ -255,41 +386,33 @@ export function HostLobby({ pin, joinUrl, players, quiz, quizzes, notice, setup,
   const s = n <= (shared ? 4 : 8) ? 30 : n <= (shared ? 9 : 16) ? 24 : n <= 28 ? 18 : 15; // teams have longer names
   return (
     <>
-      <div className="qz-lobby" style={{ minHeight: u(470) }}>
-        <Arch r={460} step={45} unit={u} />
-        <div style={{ position: 'relative', flex: 1, padding: `${u(34)} 0 ${u(24)} var(--side)`, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'space-between', gap: u(16) }}>
-          <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: u(18), alignItems: 'flex-start' }}>
-            <h1 className="qz-title" style={{ ...big, lineHeight: 1 }}>{BRAND.name}</h1>
-            <div style={{ width: '100%', display: 'flex', gap: u(12), alignItems: 'center', paddingRight: 'var(--side)' }}>
-              <select aria-label="Välj quiz" value={quiz.id} onChange={(e) => onPickQuiz(e.target.value)}
-                style={{ ...card, fontFamily: 'inherit', fontWeight: 800, fontSize: `max(16px, ${u(22)})`, padding: `${u(8)} ${u(12)}`, borderRadius: u(12), border: 'none', cursor: 'pointer', width: u(430), minWidth: 0 }}>
-                {!quiz.id && <option value="">Välj quiz…</option>}
-                {quizzes.map((q) => <option key={q.id} value={q.id}>{q.title}, {q.count ?? (q.questions && q.questions.length)} frågor</option>)}
-              </select>
-              <a href="/admin" target="mild-admin" style={quiet}>Skapa eller redigera</a>
-            </div>
-            <ModePicker setup={setup} onSetup={onSetup} />
+      <div className="qz-lobby" style={{ minHeight: u(d3 ? 400 : 470) }}>
+        {!d3 && <Arch r={460} step={45} unit={u} />}
+        <div style={{ position: 'relative', flex: 1, padding: `${u(28)} 0 ${u(24)} var(--side)`, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: u(16) }}>
+          <h1 className="qz-title" style={{ ...big, lineHeight: 1 }}><span className="qz-sign" data-3d="title" style={{ whiteSpace: 'nowrap', display: 'inline-block', position: 'relative', color: d3 ? 'transparent' : undefined }}>{BRAND.name}{d3 === 'flat' && <img src="/studio/namn.webp" alt="" />}</span></h1>
+          <div className="qz-choose">
+            <QuizPicker quiz={quiz} quizzes={quizzes} onPick={onPickQuiz} />
+            <button onClick={() => setHow(true)} aria-haspopup="dialog" style={{ ...quiet, padding: `0 ${u(18)}`, height: u(44), minHeight: 36 }}>⚙ Spelsätt</button>
           </div>
-          {notice && <div role="alert" style={{ background: C.red, color: '#fff', borderRadius: u(14), padding: `${u(10)} ${u(18)}`, fontSize: u(22), fontWeight: 700 }}>{notice}</div>}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: u(14), alignItems: 'flex-start' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: u(18) }}>
-              <h2 style={{ margin: 0, fontSize: u(32), lineHeight: 1.1, fontWeight: 800 }}>Skriv koden i mobilen</h2>
-              <CopyLinkButton pin={pin} />
-            </div>
-            <Flips text={`${pin.slice(0, 3)} ${pin.slice(3)}`} label={`Kod ${pin}`} w={90} unit={(n) => `calc(var(--pin) * ${n})`} />
+          {notice && <div role="alert" style={{ background: C.red, color: '#fff', borderRadius: u(14), padding: `${u(8)} ${u(18)}`, fontSize: u(20), fontWeight: 700 }}>{notice}</div>}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: u(20), alignItems: 'flex-start', margin: 'auto 0' }}>
+            <h2 style={{ margin: 0, fontSize: u(36), lineHeight: 1.1, fontWeight: 800 }}>Skriv koden i mobilen</h2>
+            <Flips text={`${pin.slice(0, 3)} ${pin.slice(3)}`} label={`Kod ${pin}`} w={96} unit={(n) => `calc(var(--pin) * ${n})`} />
+            <CopyLinkButton pin={pin} />
           </div>
         </div>
         <div className="qz-qr" style={{ position: 'relative', width: u(320), paddingBottom: u(18), display: 'flex', flexDirection: 'column', alignItems: 'center', gap: u(12) }}>
-          <div style={{ background: '#fff', borderRadius: u(20), padding: u(10), width: u(222), height: u(222) }}>
+          <div className="qz-hang" data-3d="qr" style={{ position: 'relative', background: '#fff', borderRadius: u(20), padding: u(10), width: u(222), height: u(222), boxShadow: thick('#ffffff', 5) }}>
             {qr && <img src={qr} alt="QR-kod för att gå med" style={{ width: '100%', height: '100%', display: 'block' }} />}
           </div>
-          <div style={{ fontSize: fit(joinUrl, [[24, 22], [34, 19], [999, 16]]), fontWeight: 800, textAlign: 'center', lineHeight: 1.25, overflowWrap: 'anywhere' }}>Skanna eller gå till<br />{joinUrl}</div>
+          <div style={{ fontSize: fit(joinUrl, [[24, 22], [34, 19], [999, 16]]), fontWeight: 800, textAlign: 'center', lineHeight: 1.25, overflowWrap: 'anywhere', ...(d3 && { background: C.ground, borderRadius: u(14), padding: `${u(7)} ${u(16)}` }) }}>Skanna eller gå till<br />{joinUrl}</div>
         </div>
       </div>
-      <Band className="qz-panel" style={{ borderTop: `${u(14)} solid ${C.mustard}`, minHeight: u(226) }}>
-        <div style={{ ...big, fontSize: u(38), lineHeight: 1.1, whiteSpace: 'nowrap' }}>{shared ? <>{here} lag<br />är med</> : <>{here} i<br />panelen</>}</div>
-        {setup.mode === 'teams' ? <LobbyTeams players={players} sizes={setup.sizes} onPlayer={onPlayer} /> : (
-        <div className="qz-scroll" style={{ flex: 1, display: 'flex', flexWrap: 'wrap', gap: u(s / 2.6), maxHeight: u(200), alignContent: 'safe center', padding: u(4) }}>
+      {how && <ModeDialog setup={setup} studio={studio} onSetup={onSetup} onClose={() => setHow(false)} />}
+      <Band className="qz-panel" style={d3 ? { background: 'none', minHeight: u(176), alignItems: 'flex-end', padding: `0 var(--side) ${u(16)}`, gap: u(24) } : { borderTop: `${u(14)} solid ${C.mustard}`, minHeight: u(226) }}>
+        <div style={{ ...big, fontSize: u(d3 ? 31 : 38), lineHeight: 1.1, whiteSpace: 'nowrap' }}>{shared ? <>{here} lag<br />är med</> : <>{here} i<br />panelen</>}</div>
+        {setup.mode === 'teams' ? <LobbyTeams players={players} sizes={setup.sizes} onPlayer={onPlayer} /> : d3 && n > 0 && n <= MANY ? <Panel players={players} shared={shared} onPlayer={onPlayer} /> : (
+        <div className="qz-scroll" style={{ flex: 1, display: 'flex', flexWrap: 'wrap', gap: u(s / 2.6), maxHeight: u(200), alignContent: 'safe center', alignSelf: d3 && !n ? 'flex-end' : 'center', padding: u(4) }}>
           {n === 0 && <span style={{ fontSize: u(26), fontWeight: 600 }}>{shared ? 'Väntar på lag. En i varje lag går med.' : 'Väntar på att spelare ansluter…'}</span>}
           {players.map((p) => (
             <button key={p.id} onClick={() => onPlayer(p.id)} title={`Ta bort ${p.name}`} style={{ ...card, border: 'none', cursor: 'pointer', opacity: p.connected ? 1 : .55, display: 'inline-flex', alignItems: 'center', gap: u(s * 0.35), borderRadius: u(s * 0.4), padding: `${u(s * 0.3)} ${u(s * 0.6)} ${u(s * 0.3)} ${u(s * 0.35)}`, fontSize: u(s), fontWeight: 800, lineHeight: 1.2, animation: 'qzPop .42s cubic-bezier(.2,1.3,.4,1) both' }}>
@@ -338,11 +461,12 @@ export function HostEmpty({ pin, qr, joinUrl, players, shared, onContinue, onEnd
 }
 
 export function HostCountdown({ n, paused }) {
+  const d3 = useLook();
   return (
     <div style={{ flex: 1, position: 'relative', overflow: 'hidden', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: u(20) }}>
-      <Arch r={560} step={90} inner={C.ground} unit={u} style={{ left: '50%', top: '50%', transform: 'translate(-50%,-50%)' }} />
-      <div style={{ ...big, position: 'relative', fontSize: u(44) }}>{paused ? 'Pausad' : 'Gör dig redo'}</div>
-      <div key={n} style={{ position: 'relative', animation: 'qzPop .4s ease both' }}><Flips text={n} w={200} unit={u} /></div>
+      <Arch r={d3 ? 336 : 560} step={d3 ? 36 : 90} inner={C.ground} unit={u} style={{ left: '50%', top: '50%', transform: 'translate(-50%,-50%)' }} />
+      <div style={{ ...big, position: 'relative', fontSize: u(d3 ? 38 : 44) }}>{paused ? 'Pausad' : 'Gör dig redo'}</div>
+      <div key={n} style={{ position: 'relative', animation: 'qzPop .4s ease both' }}><Flips text={n} w={d3 ? 160 : 200} unit={u} /></div>
     </div>
   );
 }
@@ -460,7 +584,7 @@ function ChoiceResults({ question, distribution }) {
         const right = correct.has(i);
         const s = tf ? YES_NO[i] : SHAPES[i];
         return (
-          <div key={i} style={{ display: 'flex', alignItems: 'stretch', borderRadius: u(16), overflow: 'hidden', background: right ? C.cream : C.mid, color: right ? C.ink : C.cream, animation: right ? 'qzNudge .45s ease .7s both' : undefined }}>
+          <div key={i} style={{ display: 'flex', alignItems: 'stretch', borderRadius: u(16), overflow: 'hidden', background: right ? C.cream : C.mid, color: right ? C.ink : C.cream, boxShadow: thick(right ? C.cream : C.mid, 5), animation: right ? 'qzNudge .45s ease .7s both' : undefined }}>
             <span style={{ width: u(72), flex: 'none', background: s.color, color: s.fg, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: u(38), fontWeight: 800, borderRight: right ? `${u(4)} solid ${C.ink}` : 'none' }}>
               {tf ? s.mark : <Shape index={i} size={u(42)} />}
             </span>
@@ -484,7 +608,7 @@ function ChoiceResults({ question, distribution }) {
 }
 
 // A team as somebody on the lists and on the podium
-const asPlayer = (t) => ({ ...t, avatar: TEAMS[t.id].emoji, bg: TEAMS[t.id].color });
+export const asPlayer = (t) => ({ ...t, avatar: TEAMS[t.id].emoji, color: TEAMS[t.id].color, bg: TEAMS[t.id].color });
 const points = (n) => n.toLocaleString('sv-SE');
 
 export function HostResults({ question, distribution, leaderboard, teams, mode, onNext, isLast, answer, unit, guesses }) {
@@ -582,16 +706,23 @@ export function HostWinner({ podium: list, more = [], best = [], mode, onRestart
   ];
   const name = draw ? 'Delad seger!' : first ? first.name : '';
   const heading = draw ? name : first ? `${name} tog det!` : 'Spelet är slut';
+  const d3 = useLook();
+  // In the studio: third place, second place, the winner and then the sign
+  const order = [1, 0, 2].filter((i) => podium[i]), wait = (i) => 0.3 + (podium.length - 1 - i) * 0.9, last = 0.3 + podium.length * 0.9;
+  const show = (s, kind = 'qzShow') => ({ animation: `${kind} .5s ease ${s}s both` });
+  const extra = best.length || more.length;
   return (
     <>
-      <div style={{ flex: 1, position: 'relative', overflow: 'hidden', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'space-between', paddingTop: 'var(--win-top)', gap: u(16) }}>
-        <Arch r={820} step={80} unit={u} style={{ left: '50%', bottom: 'var(--win)', transform: 'translateX(-50%)' }} />
-        {Array.from({ length: 14 }).map((_, i) => (
-          <span key={i} aria-hidden="true" style={{ position: 'absolute', top: -20, left: `${(i * 7) % 100}%`, width: u(12), height: u(20), background: SHAPES[i % 4].color, animation: `qzConfetti ${2 + (i % 5) * .4}s linear ${i * .15}s infinite` }} />
+      <div style={{ flex: 1, position: 'relative', overflow: 'hidden', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'space-between', paddingTop: d3 ? u(extra ? 92 : 104) : 'var(--win-top)', gap: u(d3 ? 8 : 16) }}>
+        {!d3 && <Arch r={820} step={80} unit={u} style={{ left: '50%', bottom: 'var(--win)', transform: 'translateX(-50%)' }} />}
+        {d3 !== '3d' && Array.from({ length: 14 }).map((_, i) => (
+          <span key={i} aria-hidden="true" style={{ position: 'absolute', top: -20, left: `${(i * 7) % 100}%`, width: u(12), height: u(20), background: SHAPES[i % 4].color, animation: `qzConfetti ${2 + (i % 5) * .4}s linear ${i * .15 + (d3 ? last : 0)}s infinite` }} />
         ))}
         <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: u(16) }}>
-          <h1 style={{ ...big, fontSize: fit(name, [[8, 54], [12, 42], [999, 28]]), lineHeight: 1.1, textAlign: 'center', maxWidth: '96vw', animation: 'qzPop .5s ease .95s both' }}>{heading}</h1>
-          {first && (
+          <div className={d3 ? 'qz-lights' : undefined} data-3d="sign" data-from="up" data-delay={last}>
+            <h1 style={{ ...big, fontSize: fit(name, [[8, 54], [12, 42], [999, 28]]), lineHeight: 1.1, textAlign: 'center', maxWidth: '96vw', ...(d3 ? show(last + 0.5) : show(.95, 'qzPop')) }}>{heading}</h1>
+          </div>
+          {first && !d3 && (
             <div style={{ display: 'flex', gap: u(14) }}>
               {(draw ? winners.slice(0, 3) : [first]).map((p) => (
                 <div key={p.id} style={{ borderRadius: '50%', border: `${u(10)} solid ${C.cream}`, animation: 'qzPop .5s ease .8s both' }}>
@@ -601,20 +732,29 @@ export function HostWinner({ podium: list, more = [], best = [], mode, onRestart
             </div>
           )}
           {best.length > 0 && (
-            <div style={{ ...card, display: 'flex', alignItems: 'center', gap: u(12), borderRadius: 999, padding: `${u(8)} ${u(22)} ${u(8)} ${u(10)}`, fontSize: u(23), fontWeight: 800, maxWidth: '96vw', animation: 'qzPop .5s ease 1.2s both' }}>
+            <div style={{ ...card, display: 'flex', alignItems: 'center', gap: u(12), borderRadius: 999, padding: `${u(8)} ${u(22)} ${u(8)} ${u(10)}`, fontSize: u(23), fontWeight: 800, maxWidth: '96vw', ...show(d3 ? last + 1 : 1.2, 'qzPop') }}>
               {best.slice(0, 3).map((p) => <Avatar key={p.id} avatar={p.avatar} initial={p.initial} color={p.color} size={u(40)} />)}
               <span style={{ minWidth: 0, lineHeight: 1.2 }}>Kvällens bästa spelare: {best.slice(0, 3).map((p) => p.name).join(', ')}{best.length > 3 ? ` och ${best.length - 3} till` : ''}, {points(best[0].score)} poäng</span>
             </div>
           )}
-          {more.length > 0 && <div style={{ ...card, borderRadius: u(20), padding: `${u(6)} ${u(18)}`, fontSize: u(21), fontWeight: 800, textAlign: 'center', maxWidth: '90vw' }}>Också på plats {more[0].rank}: {more.map((p) => p.name).join(', ')}</div>}
+          {more.length > 0 && <div style={{ ...card, borderRadius: u(20), padding: `${u(6)} ${u(18)}`, fontSize: u(21), fontWeight: 800, textAlign: 'center', maxWidth: '90vw', ...(d3 && show(last + 1)) }}>Också på plats {more[0].rank}: {more.map((p) => p.name).join(', ')}</div>}
         </div>
         <div style={{ position: 'relative', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: u(12) }}>
-          {[1, 0, 2].filter((i) => podium[i]).map((i) => {
-            const p = podium[i], s = place[p.rank ? p.rank - 1 : i];
+          {order.map((i) => {
+            const p = podium[i], s = place[p.rank ? p.rank - 1 : i], at = wait(i);
+            const box = { width: u(300), height: u(s.h), color: s.fg, padding: `${u(18)} ${u(12)} 0`, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: u(12) };
+            const text = (
+              <>
+                <span style={{ ...big, ...(mode === 'solo' ? oneLine : { textAlign: 'center', overflowWrap: 'anywhere' }), maxWidth: '100%', fontSize: `max(12px, ${fit(p.name, mode === 'solo' ? [[8, 36], [12, 28], [999, 21]] : [[7, 36], [10, 28], [999, 21]])})`, lineHeight: 1.2, ...(d3 && show(at + 0.5)) }}>{p.rank || i + 1}. {p.name}</span>
+                <span style={d3 ? show(at + 0.5) : undefined}><Flips text={p.score.toLocaleString('sv-SE')} label={`${p.score} poäng`} w={42} unit={u} /></span>
+              </>
+            );
+            if (!d3) return <div key={p.id} className="qz-step" style={{ ...box, background: s.bg, borderRadius: `${u(18)} ${u(18)} 0 0`, ...show((2 - i) * .25, 'qzRise') }}>{text}</div>;
+            const h = extra ? 132 : 168;
             return (
-              <div key={p.id} className="qz-step" style={{ width: u(300), height: u(s.h), background: s.bg, color: s.fg, borderRadius: `${u(18)} ${u(18)} 0 0`, padding: `${u(18)} ${u(12)} 0`, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: u(12), animation: 'qzRise .5s ease both', animationDelay: `${(2 - i) * 250}ms` }}>
-                <span style={{ ...big, ...(mode === 'solo' ? oneLine : { textAlign: 'center', overflowWrap: 'anywhere' }), maxWidth: '100%', fontSize: `max(12px, ${fit(p.name, mode === 'solo' ? [[8, 36], [12, 28], [999, 21]] : [[7, 36], [10, 28], [999, 21]])})`, lineHeight: 1.2 }}>{p.rank || i + 1}. {p.name}</span>
-                <Flips text={p.score.toLocaleString('sv-SE')} label={`${p.score} poäng`} w={42} unit={u} />
+              <div key={p.id}>
+                <div style={{ position: 'relative', height: u(h), zIndex: 1, marginBottom: u(-5) }}><Body p={p} h={h} mood={(p.rank || i + 1) === 1 ? 'glad' : undefined} delay={at + 0.6} /></div>
+                <Block id={p.id} color={s.bg} data-deep="4" data-from="down" data-delay={at} style={{ ...box, '--wait': `${at}s` }}>{text}</Block>
               </div>
             );
           })}

@@ -79,12 +79,16 @@ lib/socketClient.js    Webbläsarens Socket.IO-anslutning
 lib/sound.js           Ljud och musik med WebAudio, inga ljudfiler
 app/page.js            Spelarens vy, med components/Player.js
 app/host/page.js       Värdens vy, med components/Host.js
+components/Studio.js   Studion bakom storbilden: väljer 3D eller bilder, se "Studion i 3D"
+lib/studio3d.js        Ritar studion, figurerna och pallen i 3D (three.js)
+lib/bokstaver.json     Bokstäverna i Bowlby One (SIL OFL) som konturer, till namnet i 3D
 app/admin/page.js      Quizredigeraren
 app/api/quizzes/       REST-API för quiz
 app/api/ping/          Anropas av värdsidan var femte minut så att servern inte somnar
 app/api/health/        Läser från databasen och svarar 503 om den inte går att nå
 quizzes/*.json         43 medföljande quiz
 public/assets/quiz/    Quizens fotografier, med fotografer i KÄLLOR.md
+public/studio/         Studion som bilder, görs av scripts/studio-bilder.js
 tests/spel.test.mjs    Tester
 ```
 
@@ -148,6 +152,22 @@ Värden väljer spelsätt i lobbyn. Det ligger i `room.mode` och går bara att �
 
 Byte till eller från `shared` tömmer lobbyn, eftersom ett lagnamn inte är ett personnamn. I båda lagspelen
 delar lag med lika poäng plats.
+
+### Studion i 3D
+Storbilden har samma design på två sätt, och `useLook()` säger vilket:
+- `3d`: `lib/studio3d.js` ritar studion på en yta bakom sidan. När musen rör sig flyttas blicken.
+- `flat`: färdiga bilder av samma studio rakt framifrån, för datorer som inte klarar 3D.
+- `null`: stående mobil som värd. Där finns ingen studio, bara bågen.
+
+All text, alla knappar och alla siffror är vanlig HTML i båda fallen. 3D-delen mäter var
+elementen med `data-3d` ligger och ritar bakom dem. Därför kan 3D stanna när som helst utan att
+spelet märker det. Det byter till bilder när webbläsaren saknar 3D, när grafiken kraschar, vid fel i
+koden och när det går under 24 bilder per sekund (först sänks skärpan och skuggorna stängs av).
+Värden kan själv stänga av och slå på 3D under Spelsätt och i menyn ⋯. Valet sparas i webbläsaren
+som `mq_3d`: `off` (värden valde) eller `slow` (datorn hann inte med).
+
+`/host?3d=test` tvingar fram 3D på en dator utan grafikkort, för tester. Ändras studion, namnet eller
+en färg på spelare eller lag ska bilderna göras om, se `scripts/studio-bilder.js`.
 
 ### Vem som är värd
 
