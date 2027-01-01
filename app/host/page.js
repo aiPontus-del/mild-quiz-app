@@ -41,13 +41,14 @@ export default function HostPage() {
   const [players, setPlayers] = useState([]);
   const [photos, setPhotos] = useState({}); // player id -> selfie, sent once per player
   const [notice, setNotice] = useState('');
+  const [setup, setSetup] = useState({ mode: 'solo', timeFactor: 2, sizes: null }); // see lib/teams.js
   const [phase, setPhase] = useState('lobby');
   const [count, setCount] = useState(3);
   const [q, setQ] = useState({ qIndex: 0, total: 0, text: '', choices: [], type: 'single', timeLimit: 20, endsAt: 0, image: null, video: null, double: false });
   const [timeLeft, setTimeLeft] = useState(0);
   const [answered, setAnswered] = useState({ count: 0, total: 0 });
   const [results, setResults] = useState({ correct: 0, type: 'single', choices: [], distribution: [0, 0, 0, 0], leaderboard: [], isLast: false, double: false });
-  const [podium, setPodium] = useState([]);
+  const [over, setOver] = useState({ podium: [] });
   const [joinUrl, setJoinUrl] = useState('…');
   const [muted, setMuted] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -77,7 +78,7 @@ export default function HostPage() {
       if (res && res.standby) return;
       setMovedTo(false);
       if (res && res.ok) { if (res.phase === 'lobby') setPhase('lobby'); applyMeta(res); }
-      else getSocket().emit('host:create', {}, (r) => { if (r && r.ok) { setPhase('lobby'); setPlayers([]); applyMeta(r); } });
+      else getSocket().emit('host:create', {}, (r) => { if (r && r.ok) { setPhase('lobby'); setPlayers([]); setSetup({ mode: 'solo', timeFactor: 2, sizes: null }); applyMeta(r); } });
     });
   }
   function applyMeta(res) {
@@ -123,6 +124,7 @@ export default function HostPage() {
 
     s.on('host:moved', () => setMovedTo(true));
     s.on('host:available', () => resume(true));
+    s.on('room:setup', (d) => setSetup(d));
     s.on('room:players', (d) => setPlayers(d.players));
     s.on('room:photos', (d) => setPhotos((prev) => ({ ...prev, ...d })));
     s.on('host:quizMissing', (d) => {
@@ -138,9 +140,9 @@ export default function HostPage() {
     s.on('game:paused', () => setPaused(true));
     s.on('game:resumed', (d) => { if (d.endsAt) setQ((prev) => ({ ...prev, endsAt: d.endsAt })); setPaused(false); });
     s.on('game:results', (r) => { if (r.question) setQ(r.question); setResults(r); setPaused(false); setPhase('results'); });
-    s.on('game:over', (d) => { setPodium(d.podium); setPaused(false); setPhase('winner'); Sound.win(); });
+    s.on('game:over', (d) => { setOver(d); setPaused(false); setPhase('winner'); Sound.win(); });
 
-    return () => { clearInterval(keepAlive); document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('pointerdown', startOnce); document.removeEventListener('fullscreenchange', onFs); s.off('connect', onConnect); ['host:moved', 'host:available', 'room:photos', 'host:quizMissing', 'room:players', 'room:quiz', 'room:reset', 'game:countdown', 'game:preview', 'game:question', 'game:answered', 'game:paused', 'game:resumed', 'game:results', 'game:over'].forEach((e) => s.off(e)); };
+    return () => { clearInterval(keepAlive); document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('pointerdown', startOnce); document.removeEventListener('fullscreenchange', onFs); s.off('connect', onConnect); ['room:setup', 'host:moved', 'host:available', 'room:photos', 'host:quizMissing', 'room:players', 'room:quiz', 'room:reset', 'game:countdown', 'game:preview', 'game:question', 'game:answered', 'game:paused', 'game:resumed', 'game:results', 'game:over'].forEach((e) => s.off(e)); };
   }, []);
 
   useEffect(() => {
@@ -160,6 +162,12 @@ export default function HostPage() {
   const withPhotos = (list) => (list || []).map((p) => (photos[p.id] ? { ...p, avatar: photos[p.id] } : p));
   const s = () => getSocket();
   const pickQuiz = (id) => s().emit('host:setQuiz', { quizId: id });
+  const changeSetup = (d) => {
+    // to or from one phone per team: a name is a team's or a person's, so everybody joins again
+    const again = d.mode && players.length > 0 && (d.mode === 'shared' || setup.mode === 'shared');
+    if (again && !confirm(d.mode === 'shared' ? 'Byta till en mobil per lag? De som har gått med får gå med igen, en i varje lag.' : 'Byta spelsätt? Lagen som har gått med försvinner och alla får gå med igen med sina egna namn.')) return;
+    s().emit('host:setup', d);
+  };
   const start = () => s().emit('host:start');
   const reveal = () => s().emit('host:reveal');
   const next = () => s().emit('host:next');
@@ -196,14 +204,14 @@ export default function HostPage() {
         <button onClick={toggleFs} aria-label="Helskärm" title="Helskärm" style={iconBtn}>{isFs ? '🡼' : '⛶'}</button>
         <button onClick={toggleMute} aria-label="Ljud på/av" title="Ljud på/av" style={iconBtn}>{muted ? '🔇' : '🔊'}</button>
       </div>
-      {phase === 'lobby' && <HostLobby pin={pin} joinUrl={joinUrl} qr={qr} players={withPhotos(players)} notice={notice} quiz={quiz} quizzes={quizzes} onPickQuiz={pickQuiz} onStart={start} onPlayer={(id) => setList({ chosen: id })} />}
-      {list && phase !== 'winner' && <PlayerList players={withPhotos(players)} chosen={list.chosen} onKick={(id) => s().emit('host:kick', { id })} onClose={() => setList(null)} />}
+      {phase === 'lobby' && <HostLobby pin={pin} joinUrl={joinUrl} qr={qr} players={withPhotos(players)} notice={notice} quiz={quiz} quizzes={quizzes} setup={setup} onSetup={changeSetup} onPickQuiz={pickQuiz} onStart={start} onPlayer={(id) => setList({ chosen: id })} />}
+      {list && phase !== 'winner' && <PlayerList players={withPhotos(players)} chosen={list.chosen} setup={setup} onTeam={(id, team) => s().emit('host:team', { id, team })} onKick={(id) => s().emit('host:kick', { id })} onClose={() => setList(null)} />}
       {phase === 'countdown' && <HostCountdown n={count} paused={paused} />}
-      {empty && (inGame || phase === 'results') && <HostEmpty pin={pin} qr={qr} joinUrl={joinUrl} players={withPhotos(players)} onContinue={unpause} onEnd={endGame} />}
+      {empty && (inGame || phase === 'results') && <HostEmpty pin={pin} qr={qr} joinUrl={joinUrl} players={withPhotos(players)} shared={setup.mode === 'shared'} onContinue={unpause} onEnd={endGame} />}
       {phase === 'preview' && <HostPreview question={q} qIndex={q.qIndex} total={q.total} paused={paused} muted={muted} />}
       {phase === 'question' && <HostQuestion qIndex={q.qIndex} total={q.total} question={q} timeLeft={timeLeft} timeLimit={q.timeLimit} answeredCount={answered.count} playerCount={answered.total || players.length} paused={paused} muted={muted} />}
-      {phase === 'results' && <HostResults question={resultsQuestion} distribution={results.distribution || []} leaderboard={withPhotos(results.leaderboard)} onNext={next} isLast={results.isLast} answer={results.answer} unit={results.unit} guesses={withPhotos(results.guesses)} />}
-      {phase === 'winner' && <HostWinner podium={withPhotos(podium)} onRestart={restart} onNewGame={resetGame} />}
+      {phase === 'results' && <HostResults question={resultsQuestion} distribution={results.distribution || []} leaderboard={withPhotos(results.leaderboard)} teams={results.teams} mode={setup.mode} onNext={next} isLast={results.isLast} answer={results.answer} unit={results.unit} guesses={withPhotos(results.guesses)} />}
+      {phase === 'winner' && <HostWinner {...over} podium={withPhotos(over.podium)} best={withPhotos(over.best)} mode={setup.mode} onRestart={restart} onNewGame={resetGame} />}
     </main>
   );
 }

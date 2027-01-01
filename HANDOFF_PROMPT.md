@@ -72,6 +72,7 @@ lib/quizzes-fs.js      Läser, validerar, sparar och raderar quiz
 lib/admin-auth.js      Lösenordskontroll för quiz-API:t
 lib/video.js           Känner igen videolänkar som inte går att spela
 lib/map.js             Kartans områden, projektion och avstånd (delas av server och webbläsare)
+lib/teams.js           Spelsätten och lagens namn och färger (delas av server och webbläsare)
 lib/brand.js           Spelets namn och färger, ändras här
 lib/game.js            Svarsformernas färger (poängfunktionen här används inte)
 lib/socketClient.js    Webbläsarens Socket.IO-anslutning
@@ -103,11 +104,11 @@ ska rättas.
 
 | Riktning | Händelser |
 |---|---|
-| Värd till server | `host:create`, `host:resume`, `host:quizzes`, `host:setQuiz`, `host:start`, `host:reveal`, `host:next`, `host:pause`, `host:unpause`, `host:skip`, `host:end`, `host:restart`, `host:reset`, `host:kick` |
-| Spelare till server | `player:join`, `player:rejoin`, `player:answer` |
-| Server till alla i rummet | `room:quiz`, `room:reset`, `room:cleared`, `game:countdown`, `game:preview`, `game:question`, `game:paused`, `game:resumed`, `game:over`, `host:left` |
+| Värd till server | `host:create`, `host:resume`, `host:quizzes`, `host:setQuiz`, `host:start`, `host:reveal`, `host:next`, `host:pause`, `host:unpause`, `host:skip`, `host:end`, `host:restart`, `host:reset`, `host:kick`, `host:setup`, `host:team` |
+| Spelare till server | `room:info`, `player:team`, `player:join`, `player:rejoin`, `player:answer` |
+| Server till alla i rummet | `room:setup`, `room:quiz`, `room:reset`, `room:cleared`, `game:countdown`, `game:preview`, `game:question`, `game:paused`, `game:resumed`, `game:over`, `host:left` |
 | Server till bara värden | `host:moved`, `host:available`, `host:quizMissing`, `room:photos`, `game:results`, `room:players`, `game:answered`, `game:empty` |
-| Server till en spelare | `you:locked`, `you:result`, `you:removed` |
+| Server till en spelare | `you:locked`, `you:result`, `you:removed`, `you:team` |
 
 Spelare får frågan utan bild och video, och `room:players` går bara till värden. Det är medvetet:
 annars skickas alla avatarer och bilder till varje mobil. Selfies skickas en gång per spelare till
@@ -131,6 +132,22 @@ finns spelaren bara i `room.players`, inte i topplistan eller bland dem som frå
 
 En anslutning kan bara ha en spelare. Värden tar bort spelare genom att trycka på namnet i lobbyn eller
 på 👥 under spelet.
+
+### Lag
+
+Värden väljer spelsätt i lobbyn. Det ligger i `room.mode` och går bara att ändra där.
+
+- `solo`: alla mot alla.
+- `teams`: lag med var sin mobil. Spelaren har `team` (platsen i `TEAMS`), och lagets poäng ligger i
+  `room.teams`, inte hos spelarna. Efter varje fråga får laget snittet av medlemmarnas poäng, avrundat.
+  Den som var ansluten när frågan började räknas, även utan svar. Den som var frånkopplad räknas bara om
+  svaret kom in. Lag utan spelare är inte med. Den som inte valt lag vid start, eller kommer sent, hamnar i
+  det minsta laget.
+- `shared`: lag med en mobil. Varje spelare är ett lag. Tiden gånger `room.timeFactor`, och rätt svar ger
+  1 000 poäng oavsett tid. Sviter och närhetspoäng fungerar som vanligt.
+
+Byte till eller från `shared` tömmer lobbyn, eftersom ett lagnamn inte är ett personnamn. I båda lagspelen
+delar lag med lika poäng plats.
 
 ### Vem som är värd
 
@@ -236,7 +253,7 @@ npm test
 Testerna startar en lokal server med låtsas-Redis och spelar riktiga omgångar på ungefär 30
 sekunder. De rör inte produktion. Stäng `npm run dev` först, eftersom båda använder `.next`.
 
-Resultatet ska vara 35 godkända och 0 underkända.
+Resultatet ska vara 38 godkända och 0 underkända.
 
 Testerna täcker servern, inte utseendet. Prova ändringar i gränssnittet med ett värdfönster och
 minst två spelare, varav en på en riktig mobil.

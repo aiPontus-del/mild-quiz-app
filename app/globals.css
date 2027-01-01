@@ -34,6 +34,7 @@ input{font-family:inherit}
 .qz-cols{flex:1;display:grid}
 .qz-top{align-items:start}
 .qz-near{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.qz-lobby-teams{display:grid;grid-template-columns:repeat(var(--teams),minmax(0,1fr))}
 /* A phone held upright: the drawing is 640 wide and everything is in one column */
 @media (orientation:portrait) and (max-width:600px){
   .qz-host{--u:calc(100vw / 640);--side:calc(var(--u) * 24);--pin:calc(var(--u) * .95);--win:calc(var(--u) * -560);--win-top:calc(var(--u) * 240);min-height:100dvh;overflow:clip}
@@ -48,6 +49,7 @@ input{font-family:inherit}
   .qz-cols{display:flex;flex-direction:column}
   .qz-top{align-items:stretch}
   .qz-near{grid-template-columns:1fr}
+  .qz-lobby-teams{grid-template-columns:1fr 1fr}
   .qz-next{position:sticky;bottom:0;z-index:10}
   .qz-step{--u:calc(100vw / 640 * .67)}
   .qz-end{flex-wrap:wrap;justify-content:center}
@@ -99,6 +101,9 @@ input{font-family:inherit}
   .qz-result{flex-direction:row;gap:40px}
   .qz-result>div{flex:1;max-width:320px;display:flex;flex-direction:column;align-items:center;gap:8px}
 }
+/* Choose a team: one column, two when the phone is held sideways */
+.qz-teams{flex:1;display:grid;grid-auto-rows:minmax(56px,110px);align-content:center;gap:10px}
+@media (max-height:480px) and (min-width:500px){.qz-teams{grid-template-columns:1fr 1fr}}
 /* The round buttons. The whole square can be tapped, the button in it is as big as fits. */
 .qz-buzz{container-type:size;border:none;background:none;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;touch-action:manipulation;min-height:var(--buzz)}
 .qz-buzz>span{width:112px;height:112px;width:min(82cqmin,190px);height:min(82cqmin,190px);border-radius:50%;display:flex;align-items:center;justify-content:center;position:relative;transform:translateY(-6px);transition:transform .08s ease,box-shadow .08s ease;box-shadow:0 14px 0 var(--edge),0 14px 0 7px #0B2C26}

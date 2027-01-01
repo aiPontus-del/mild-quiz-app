@@ -4,6 +4,8 @@ import { Arch, Avatar, DoubleBadge, Flips, Logo, Phone, Shape } from './ui';
 import WorldMap, { Pin } from './WorldMap';
 import { SHAPES, YES_NO } from '@/lib/game';
 import { C, DISPLAY } from '@/lib/brand';
+import { TEAMS } from '@/lib/teams';
+import { getSocket } from '@/lib/socketClient';
 
 const mainBtn = { border: 'none', cursor: 'pointer', background: C.mustard, color: C.ink, borderRadius: 16, padding: '15px 16px', fontSize: 21, fontFamily: DISPLAY, lineHeight: 1.2, boxShadow: `0 6px 0 ${C.mustardDark}` };
 const title = { fontFamily: DISPLAY, fontWeight: 400, lineHeight: 1.15 };
@@ -25,7 +27,7 @@ function downscalePhoto(file, cb) {
   img.src = url;
 }
 
-function AvatarPicker({ avatar, setAvatar }) {
+function AvatarPicker({ avatar, setAvatar, shared }) {
   const [open, setOpen] = useState(false);
   const fileRef = useRef(null);
   const onFile = (e) => {
@@ -40,7 +42,7 @@ function AvatarPicker({ avatar, setAvatar }) {
         {avatar
           ? <Avatar avatar={avatar} size={28} />
           : <span style={{ width: 28, height: 28, borderRadius: '50%', background: C.ground, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 15 }}>🙂</span>}
-        <span style={{ flex: 1, textAlign: 'left' }}>{avatar ? 'Din avatar' : 'Välj avatar'} <span style={{ color: C.soft, fontWeight: 500 }}>(valfritt)</span></span>
+        <span style={{ flex: 1, textAlign: 'left' }}>{shared ? (avatar ? 'Er lagbild' : 'Välj lagbild') : avatar ? 'Din avatar' : 'Välj avatar'} <span style={{ color: C.soft, fontWeight: 500 }}>(valfritt)</span></span>
         <span style={{ fontSize: 12, transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }}>▼</span>
       </button>
       {open && (
@@ -54,7 +56,7 @@ function AvatarPicker({ avatar, setAvatar }) {
           <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
             <button type="button" onClick={() => fileRef.current && fileRef.current.click()}
               style={{ flex: 1, border: 'none', cursor: 'pointer', background: C.cream, color: C.ink, borderRadius: 12, padding: '11px 0', fontSize: 16, fontWeight: 600, fontFamily: 'inherit' }}>
-              📷 Ta en selfie
+              📷 {shared ? 'Ta en lagselfie' : 'Ta en selfie'}
             </button>
             {avatar && (
               <button type="button" onClick={() => setAvatar(null)}
@@ -76,6 +78,16 @@ export function PlayerJoin({ onJoin, error, initialPin, initialName }) {
   const [pin, setPin] = useState(initialPin || '');
   const [name, setName] = useState(initialName || '');
   const [avatar, setAvatar] = useState(null);
+  // One phone per team: then we ask for the team's name. Asked again when somebody
+  // is about to write it, in case the host has changed the mode.
+  const [shared, setShared] = useState(false);
+  const code = pin.replace(/\s/g, '');
+  const look = () => {
+    if (code.length === 6) getSocket().emit('room:info', { pin: code }, (res) => setShared(!!res && res.mode === 'shared'));
+    else setShared(false);
+  };
+  useEffect(look, [code]);
+  const label = shared ? 'Lagets namn' : 'Ditt namn';
   useEffect(() => { if (initialPin) setPin(initialPin); }, [initialPin]);
   useEffect(() => { if (initialName) setName((n) => n || initialName); }, [initialName]);
   return (
@@ -88,9 +100,10 @@ export function PlayerJoin({ onJoin, error, initialPin, initialName }) {
         <div className="qz-in">
           <input value={pin} onChange={(e) => setPin(e.target.value)} inputMode="numeric" placeholder="Koden på skärmen" aria-label="Koden på skärmen"
             style={{ ...field, letterSpacing: pin ? '.12em' : 0 }} />
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ditt namn" aria-label="Ditt namn" maxLength={18} style={field} />
+          <input value={name} onChange={(e) => setName(e.target.value)} onFocus={look} placeholder={label} aria-label={label} maxLength={18} style={field} />
         </div>
-        <AvatarPicker avatar={avatar} setAvatar={setAvatar} />
+        {shared && !error && <p style={{ margin: 0, fontSize: 16, lineHeight: 1.35, textAlign: 'center' }}>Ni spelar i lag med en mobil. Bara en i laget går med.</p>}
+        <AvatarPicker avatar={avatar} setAvatar={setAvatar} shared={shared} />
         {error && <div role="alert" style={{ background: C.red, color: '#fff', borderRadius: 12, padding: '10px 14px', fontSize: 16, fontWeight: 600, textAlign: 'center' }}>{error}</div>}
         <button type="submit" className="qz-press" style={{ ...mainBtn, fontSize: 24, padding: 18 }}>Gå med</button>
       </form>
@@ -98,18 +111,47 @@ export function PlayerJoin({ onJoin, error, initialPin, initialName }) {
   );
 }
 
-export function PlayerWaiting({ name, avatar, title: heading, subtitle }) {
+const TeamTag = ({ team, size = 20 }) => (
+  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '.45em', background: team.color, color: team.fg, borderRadius: 999, padding: '.45em 1em', fontSize: size, fontWeight: 800, lineHeight: 1.2 }}>
+    <span aria-hidden="true">{team.emoji}</span>{team.name}
+  </span>
+);
+
+export function PlayerTeams({ sizes, team, onPick }) {
+  return (
+    <Phone>
+      <div className="qz-answer">
+        <h1 style={{ ...title, fontSize: 28, margin: '4px 0 14px', textAlign: 'center' }}>Välj lag</h1>
+        <div className="qz-teams">
+          {sizes.map((n, i) => (
+            <button key={i} className="qz-press" onClick={() => onPick(i)} aria-pressed={team === i}
+              style={{ border: 'none', cursor: 'pointer', borderRadius: 20, padding: '8px 18px', background: TEAMS[i].color, color: TEAMS[i].fg, display: 'flex', alignItems: 'center', gap: 14, textAlign: 'left', outline: team === i ? `4px solid ${C.cream}` : 'none', outlineOffset: -4 }}>
+              <span aria-hidden="true" style={{ fontSize: 34 }}>{TEAMS[i].emoji}</span>
+              <span style={{ flex: 1, minWidth: 0, fontSize: 20, fontWeight: 800, lineHeight: 1.15 }}>{TEAMS[i].name}</span>
+              <span style={{ fontSize: 17, fontWeight: 700, whiteSpace: 'nowrap' }}>{n} med</span>
+            </button>
+          ))}
+        </div>
+        <button className="qz-press" onClick={() => onPick('random')} style={{ ...sendBtn, marginTop: 16 }}>🎲 Slumpa mig</button>
+      </div>
+    </Phone>
+  );
+}
+
+export function PlayerWaiting({ name, avatar, we, team, title: heading, subtitle, onChangeTeam }) {
   return (
     <Phone>
       <div className="qz-middle">
         <div style={{ ...title, width: 132, height: 132, borderRadius: '50%', border: `8px solid ${C.cream}`, background: C.mustard, color: C.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 62, marginBottom: 24, animation: 'qzPop .5s ease both', overflow: 'hidden' }}>
           {avatar && avatar.startsWith('data:') ? <img src={avatar} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : avatar || name?.[0]?.toUpperCase() || '✓'}
         </div>
-        <h1 style={{ ...title, fontSize: 30, margin: '0 0 12px', overflowWrap: 'anywhere' }}>{heading || `Du är med, ${name}!`}</h1>
+        <h1 style={{ ...title, fontSize: 30, margin: '0 0 12px', overflowWrap: 'anywhere' }}>{heading || `${we ? 'Ni' : 'Du'} är med, ${name}!`}</h1>
+        {team && <div style={{ marginBottom: 14 }}><TeamTag team={team} /></div>}
         <p style={{ fontSize: 18, lineHeight: 1.4, margin: 0 }}>{subtitle || 'Titta på storbilden, spelet börjar snart.'}</p>
         <div aria-hidden="true" style={{ marginTop: 28, display: 'flex', gap: 10 }}>
           {[0, 1, 2].map((i) => <span key={i} style={{ width: 18, height: 18, borderRadius: '50%', background: C.glow, border: '2px solid #FFF3D0', animation: `qzBlink 1.2s ${i * .2}s infinite` }} />)}
         </div>
+        {onChangeTeam && <button onClick={onChangeTeam} style={{ marginTop: 26, border: `2px solid ${C.cream}`, background: 'transparent', color: C.cream, borderRadius: 999, padding: '11px 22px', fontSize: 17, fontWeight: 700, cursor: 'pointer' }}>Byt lag</button>}
       </div>
     </Phone>
   );
@@ -345,7 +387,8 @@ export function PlayerAnswer({ qKey, qLabel, timeLeft, locked, sending, paused, 
   );
 }
 
-export function PlayerFeedback({ correct, points, bonus, streak, double, score, rank, guess, answer, dist, unit, type, place }) {
+export function PlayerFeedback({ correct, points, bonus, streak, double, score, rank, guess, answer, dist, unit, type, place, team, we }) {
+  const you = we ? 'Ni' : 'Du';
   const isClosest = guess != null;
   const isMap = type === 'map';
   const near = isClosest && !correct; // points without being the closest: neither right nor wrong
@@ -364,12 +407,12 @@ export function PlayerFeedback({ correct, points, bonus, streak, double, score, 
         <h1 style={{ ...title, fontSize: 40, margin: 0 }}>{correct ? (isClosest ? 'Närmast!' : 'Rätt!') : near ? 'Inte närmast' : 'Tyvärr'}</h1>
         {isClosest && isMap && (
           <div style={{ fontSize: 18, lineHeight: 1.4 }}>
-            {dist > 0 ? <>Du var <strong>{dist.toLocaleString('sv-SE')} km</strong> ifrån</> : 'Mitt i prick!'}{place ? <><br />{place}</> : null}
+            {dist > 0 ? <>{you} var <strong>{dist.toLocaleString('sv-SE')} km</strong> ifrån</> : 'Mitt i prick!'}{place ? <><br />{place}</> : null}
           </div>
         )}
         {isClosest && !isMap && (
           <div style={{ fontSize: 18, lineHeight: 1.4 }}>
-            Rätt svar: <strong>{answer}{unit ? ` ${unit}` : ''}</strong><br />Du svarade {guess}{dist > 0 ? `, ${dist} ifrån` : ', mitt i prick!'}
+            Rätt svar: <strong>{answer}{unit ? ` ${unit}` : ''}</strong><br />{you} svarade {guess}{dist > 0 ? `, ${dist} ifrån` : ', mitt i prick!'}
           </div>
         )}
         </div>
@@ -381,10 +424,11 @@ export function PlayerFeedback({ correct, points, bonus, streak, double, score, 
             {double && <div>×2 dubbla poäng</div>}
           </div>
         )}
+        {team && <div style={{ fontSize: 17, fontWeight: 700, lineHeight: 1.45 }}>Du har {Number(score || 0).toLocaleString('sv-SE')} poäng<br />Laget fick +{team.points.toLocaleString('sv-SE')} i snitt</div>}
         <div style={{ background: C.cream, color: C.ink, borderRadius: 20, padding: '14px 22px', display: 'flex', gap: 14, marginTop: 6 }}>
-          {box('Poäng', Number(score || 0).toLocaleString('sv-SE'))}
+          {box(team ? `${TEAMS[team.id].emoji} Lagets poäng` : 'Poäng', Number((team || { score }).score || 0).toLocaleString('sv-SE'))}
           <div style={{ width: 2, background: C.sand }} />
-          {box('Placering', rank)}
+          {box(team ? 'Lagets plats' : 'Placering', team ? team.rank : rank)}
         </div>
         <p style={{ margin: '10px 0 0', fontSize: 17 }}>Väntar på nästa fråga</p>
         </div>
