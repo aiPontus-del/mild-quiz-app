@@ -752,7 +752,7 @@ export function HostWinner({ podium: list, more = [], best = [], mode, onRestart
               </>
             );
             if (!d3) return <div key={p.id} className="qz-step" style={{ ...box, background: s.bg, borderRadius: `${u(18)} ${u(18)} 0 0`, ...show((2 - i) * .25, 'qzRise') }}>{text}</div>;
-            const h = extra ? 132 : 168;
+            const h = best.length && more.length ? 96 : extra ? 132 : 168; // two signs over the podium need more room
             return (
               <div key={p.id}>
                 <div style={{ position: 'relative', height: u(h), zIndex: 1, marginBottom: u(-5) }}><Body p={p} h={h} mood={(p.rank || i + 1) === 1 ? 'glad' : undefined} delay={at + 0.6} /></div>
