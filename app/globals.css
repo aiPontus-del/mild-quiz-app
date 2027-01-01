@@ -11,6 +11,10 @@ input{font-family:inherit}
 [data-reduce="true"] *{animation-duration:.001ms!important;transition-duration:.001ms!important}
 @keyframes qzPop{0%{transform:scale(.4) translateY(12px);opacity:0}60%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
 @keyframes qzRise{0%{transform:translateY(40px);opacity:0}100%{transform:translateY(0);opacity:1}}
+@keyframes qzShow{from{opacity:0}to{opacity:1}}
+@keyframes qzDrop{0%{transform:translateY(-60vh);opacity:0}15%{opacity:1}100%{transform:none;opacity:1}}
+@keyframes qzHop{0%,100%{transform:none}50%{transform:translateY(-7%)}}
+@keyframes qzGrow{from{transform:translateY(105%)}to{transform:none}}
 @keyframes qzConfetti{0%{transform:translateY(-10%) rotate(0)}100%{transform:translateY(900%) rotate(700deg)}}
 @keyframes qzBar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @keyframes qzBlink{0%,100%{opacity:.25}50%{opacity:1}}
@@ -25,10 +29,33 @@ input{font-family:inherit}
 /* Host view: drawn for 1280 x 720 and scaled to the screen. One --u is one pixel in the drawing. */
 .qz-host{--u:max(.62px,min(calc(100vw / 1280),calc(100vh / 720)));min-height:100vh;display:flex;flex-direction:column;position:relative;overflow:hidden}
 .qz-host{--side:calc(var(--u) * 48);--pin:var(--u);--win:calc(var(--u) * -860);--win-top:calc(var(--u) * 150)}
+/* The studio behind the host screen. data-look is 3d or flat, and missing on an upright phone. */
+.qz-host{--lift:0}
+.qz-host[data-look]{--lift:1;isolation:isolate}
+.qz-studio,.qz-back{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;transition:opacity .4s}
+.qz-back{background:#0B2C26}
+.qz-back>i{position:absolute;bottom:0;left:50%;width:calc(var(--u) * 3200);height:calc(var(--u) * 1000);margin-left:calc(var(--u) * -1600);background-size:100% 100%;opacity:0;transition:opacity .5s}
+.qz-back>i.on{opacity:1}
+.qz-back>i.lobby{left:calc(100% - var(--u) * 170)}
+.qz-sign>img{position:absolute;left:-3%;top:-20%;width:106%;height:140%}
+.qz-choose{position:absolute;z-index:22;right:calc(var(--u) * -306);top:calc(var(--u) * 84);display:flex;gap:calc(var(--u) * 10)}
+.qz-quiz{position:relative;width:calc(var(--u) * 300)}
+.qz-shelf{display:none}
+[data-look=flat] .qz-shelf{display:block;position:absolute;left:-1%;right:-1%;bottom:calc(var(--u) * -8);background:#1B5A4E;border-top:calc(var(--u) * 5) solid #EFA81C}
+[data-look=flat] .qz-block{position:relative;isolation:isolate}
+[data-look=flat] .qz-block::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:calc(var(--u) * 10);background:var(--block);box-shadow:inset 0 calc(var(--u) * 6) 0 rgba(255,255,255,.22),inset 0 calc(var(--u) * -6) calc(var(--u) * 14) rgba(0,0,0,.18)}
+[data-look=flat] .qz-block[data-from]{overflow:hidden}
+[data-look=flat] .qz-block[data-from]::before{animation:qzGrow .7s cubic-bezier(.3,1.2,.5,1) var(--wait) both}
+[data-look=flat] .qz-hang::before,[data-look=flat] .qz-hang::after{content:'';position:absolute;bottom:100%;left:14%;width:3px;height:100vh;background:#0a211c}
+[data-look=flat] .qz-hang::after{left:auto;right:14%}
+.qz-glad{--hop:1}
+.qz-glad>*{animation:qzHop .62s ease-in-out infinite}
+.qz-lights{padding:calc(var(--u) * 20) calc(var(--u) * 34);max-width:96vw}
+[data-look=flat] .qz-lights{border-radius:calc(var(--u) * 20);background:radial-gradient(circle,#FFD36B 0 26%,rgba(255,190,70,.3) 32%,transparent 62%) 0 calc(var(--u) * 2)/calc(var(--u) * 29) calc(var(--u) * 14) repeat-x,radial-gradient(circle,#FFD36B 0 26%,rgba(255,190,70,.3) 32%,transparent 62%) 0 calc(100% - var(--u) * 2)/calc(var(--u) * 29) calc(var(--u) * 14) repeat-x,#7A2413;animation:qzShow .5s ease 2.7s both}
 .qz-tools{position:fixed}
 .qz-band{position:relative}
 .qz-title{font-size:calc(var(--u) * 64)}
-.qz-lobby{flex:1;position:relative;overflow:hidden;display:flex}
+.qz-lobby{flex:1;position:relative;display:flex}
 .qz-lobby .qz-arch{right:calc(var(--u) * -290);bottom:calc(var(--u) * -460)}
 .qz-qr{align-self:flex-end;margin-right:calc(var(--u) * 10)}
 .qz-cols{flex:1;display:grid}
@@ -37,8 +64,10 @@ input{font-family:inherit}
 .qz-lobby-teams{display:grid;grid-template-columns:repeat(var(--teams),minmax(0,1fr))}
 /* A phone held upright: the drawing is 640 wide and everything is in one column */
 @media (orientation:portrait) and (max-width:600px){
-  .qz-host{--u:calc(100vw / 640);--side:calc(var(--u) * 24);--pin:calc(var(--u) * .95);--win:calc(var(--u) * -560);--win-top:calc(var(--u) * 240);min-height:100dvh;overflow:clip}
+  .qz-host{--u:calc(100vw / 640);--side:calc(var(--u) * 24);--pin:calc(var(--u) * .88);--win:calc(var(--u) * -560);--win-top:calc(var(--u) * 240);min-height:100dvh;overflow:clip}
   .qz-tools{position:absolute}
+  .qz-choose{position:static;width:100%;padding-right:var(--side)}
+  .qz-quiz{flex:1;width:auto}
   .qz-name,.qz-url{display:none}
   .qz-title{font-size:calc(var(--u) * 42)}
   .qz-lobby{flex-direction:column}

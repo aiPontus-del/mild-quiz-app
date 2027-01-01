@@ -5,12 +5,13 @@ import { getSocket } from '@/lib/socketClient';
 import { Sound } from '@/lib/sound';
 import { loadMap } from '@/components/WorldMap';
 import { Logo, u } from '@/components/ui';
+import { Backdrop, Look, Studio, useStudio } from '@/components/Studio';
 import { BRAND, C, DISPLAY } from '@/lib/brand';
-import { JoinCorner, PlayerList, HostEmpty, HostLobby, HostCountdown, HostPreview, HostQuestion, HostResults, HostWinner } from '@/components/Host';
+import { asPlayer, JoinCorner, PlayerList, HostEmpty, HostLobby, HostCountdown, HostPreview, HostQuestion, HostResults, HostWinner } from '@/components/Host';
 
 const iconBtn = { border: 'none', background: C.cream, color: C.ink, borderRadius: 999, width: u(44), height: u(44), minWidth: 36, minHeight: 36, fontSize: u(20), cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' };
 
-function ControlsMenu({ paused, onPause, onUnpause, onSkip, onReveal, onEnd }) {
+function ControlsMenu({ paused, studio, onPause, onUnpause, onSkip, onReveal, onEnd }) {
   const [open, setOpen] = useState(false);
   const item = { display: 'flex', alignItems: 'center', gap: 8, width: '100%', textAlign: 'left', border: 'none', background: 'transparent', padding: '10px 12px', fontSize: 14, fontWeight: 600, cursor: 'pointer', borderRadius: 9, fontFamily: 'inherit', color: C.ink };
   const act = (fn) => { setOpen(false); fn(); };
@@ -24,6 +25,7 @@ function ControlsMenu({ paused, onPause, onUnpause, onSkip, onReveal, onEnd }) {
             <button style={item} onClick={() => act(paused ? onUnpause : onPause)}>{paused ? '▶ Återuppta' : '⏸ Pausa'}</button>
             <button style={item} onClick={() => act(onReveal)}>➡ Visa svar</button>
             <button style={item} onClick={() => act(onSkip)}>⏭ Hoppa över</button>
+            {!studio.tall && <button style={item} onClick={() => act(() => studio.turn(!studio.wanted))}>🎬 {studio.wanted ? 'Stäng av 3D' : 'Slå på 3D'}</button>}
             <div style={{ height: 1, background: 'rgba(0,0,0,.08)', margin: '4px 6px' }} />
             <button style={{ ...item, color: C.red }} onClick={() => act(onEnd)}>⏹ Avsluta spelet</button>
           </div>
@@ -34,6 +36,7 @@ function ControlsMenu({ paused, onPause, onUnpause, onSkip, onReveal, onEnd }) {
 }
 
 export default function HostPage() {
+  const studio = useStudio();
   const [pin, setPin] = useState('······');
   const [qr, setQr] = useState(null);
   const [quizzes, setQuizzes] = useState([]);
@@ -194,17 +197,26 @@ export default function HostPage() {
     );
   }
 
+  // The figures in the studio, and how much of it is shown
+  const scene = phase === 'lobby' ? 'lobby' : phase === 'winner' ? 'podium' : 'calm';
+  const people = {};
+  if (scene === 'lobby') withPhotos(players).forEach((p) => { people[p.id] = p; });
+  if (scene === 'podium') (setup.mode === 'teams' ? over.podium.map(asPlayer) : withPhotos(over.podium)).forEach((p) => { people[p.id] = p; });
+
   return (
-    <main className="qz-host">
+    <Look.Provider value={studio.look}>
+    <main className="qz-host" data-look={studio.look || undefined}>
+      {!studio.tall && <Backdrop scene={scene} />}
+      {studio.draw && <Studio studio={studio} scene={scene} people={people} />}
       {phase !== 'lobby' && <JoinCorner pin={pin} qr={qr} joinUrl={joinUrl} />}
       {['preview', 'question', 'results'].includes(phase) && <div className="qz-name" style={{ position: 'absolute', zIndex: 5, left: '50%', transform: 'translateX(-50%)', top: u(35), fontFamily: DISPLAY, fontSize: u(26), lineHeight: 1 }}>{BRAND.name}</div>}
       <div className="qz-tools" style={{ top: u(16), right: u(24), zIndex: 20, display: 'flex', gap: u(8) }}>
-        {inGame && !empty && <ControlsMenu paused={paused} onPause={pause} onUnpause={unpause} onSkip={skip} onReveal={reveal} onEnd={endGame} />}
+        {inGame && !empty && <ControlsMenu studio={studio} paused={paused} onPause={pause} onUnpause={unpause} onSkip={skip} onReveal={reveal} onEnd={endGame} />}
         {(inGame || phase === 'results') && <button onClick={() => setList({})} aria-label="Spelare" title="Spelare" style={iconBtn}>👥</button>}
         <button onClick={toggleFs} aria-label="Helskärm" title="Helskärm" style={iconBtn}>{isFs ? '🡼' : '⛶'}</button>
         <button onClick={toggleMute} aria-label="Ljud på/av" title="Ljud på/av" style={iconBtn}>{muted ? '🔇' : '🔊'}</button>
       </div>
-      {phase === 'lobby' && <HostLobby pin={pin} joinUrl={joinUrl} qr={qr} players={withPhotos(players)} notice={notice} quiz={quiz} quizzes={quizzes} setup={setup} onSetup={changeSetup} onPickQuiz={pickQuiz} onStart={start} onPlayer={(id) => setList({ chosen: id })} />}
+      {phase === 'lobby' && <HostLobby pin={pin} joinUrl={joinUrl} qr={qr} players={withPhotos(players)} notice={notice} quiz={quiz} quizzes={quizzes} setup={setup} studio={studio} onSetup={changeSetup} onPickQuiz={pickQuiz} onStart={start} onPlayer={(id) => setList({ chosen: id })} />}
       {list && phase !== 'winner' && <PlayerList players={withPhotos(players)} chosen={list.chosen} setup={setup} onTeam={(id, team) => s().emit('host:team', { id, team })} onKick={(id) => s().emit('host:kick', { id })} onClose={() => setList(null)} />}
       {phase === 'countdown' && <HostCountdown n={count} paused={paused} />}
       {empty && (inGame || phase === 'results') && <HostEmpty pin={pin} qr={qr} joinUrl={joinUrl} players={withPhotos(players)} shared={setup.mode === 'shared'} onContinue={unpause} onEnd={endGame} />}
@@ -213,5 +225,6 @@ export default function HostPage() {
       {phase === 'results' && <HostResults question={resultsQuestion} distribution={results.distribution || []} leaderboard={withPhotos(results.leaderboard)} teams={results.teams} mode={setup.mode} onNext={next} isLast={results.isLast} answer={results.answer} unit={results.unit} guesses={withPhotos(results.guesses)} />}
       {phase === 'winner' && <HostWinner {...over} podium={withPhotos(over.podium)} best={withPhotos(over.best)} mode={setup.mode} onRestart={restart} onNewGame={resetGame} />}
     </main>
+    </Look.Provider>
   );
 }

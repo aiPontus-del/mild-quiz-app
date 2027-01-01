@@ -116,6 +116,7 @@ mild-quiz-app/
     Host.js        lobby, countdown, question, results, winner
     Player.js      join, waiting, answer (+ locked), feedback
     ui.js          shared Logo / Arch / Flips / Phone / Shape
+    Studio.js      the studio behind the host screen, in 3D or as pictures
   lib/
     brand.js       the name and the colours, change them here
     game.js        the 4 answer shapes + scoring
