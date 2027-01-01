@@ -38,6 +38,7 @@ input{font-family:inherit}
 @media (orientation:portrait) and (max-width:600px){
   .qz-host{--u:calc(100vw / 640);--side:calc(var(--u) * 24);--pin:calc(var(--u) * .95);--win:calc(var(--u) * -560);--win-top:calc(var(--u) * 240);min-height:100dvh;overflow:clip}
   .qz-tools{position:absolute}
+  .qz-name,.qz-url{display:none}
   .qz-title{font-size:calc(var(--u) * 42)}
   .qz-lobby{flex-direction:column}
   .qz-lobby .qz-arch{right:auto;left:50%;bottom:calc(var(--u) * -420);transform:translateX(-50%)}

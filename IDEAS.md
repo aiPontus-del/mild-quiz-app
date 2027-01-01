@@ -8,8 +8,6 @@ anslutna spelare.
 
 ## Spelupplevelse
 
-- **Sen anslutning** — låt spelare gå med mitt i pågående spel med 0 poäng
-  (nu blockeras allt efter lobbyn: "Spelet har redan börjat").
 - **Slumpat frågeurval** — t.ex. "kör 10 slumpade av 15" per quiz så samma quiz
   håller flera omgångar.
 - **Fler frågetyper** — fritextsvar (tolerant matchning).

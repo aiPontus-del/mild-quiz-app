@@ -18,9 +18,9 @@ const fit = (text, sizes, width) => {
   return u(width ? Math.min(size, Math.floor(width / (longest * 0.74))) : size);
 };
 
-// Everything between the row with the name and the lower edge
+// Everything between the row with the code and the lower edge
 function Stage({ children, style }) {
-  return <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: `${u(76)} var(--side) ${u(36)}`, position: 'relative', ...style }}>{children}</div>;
+  return <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: `${u(96)} var(--side) ${u(16)}`, position: 'relative', ...style }}>{children}</div>;
 }
 function Band({ children, style, className = '' }) {
   return <div className={`qz-band ${className}`} style={{ background: C.maroon, padding: `${u(14)} var(--side)`, display: 'flex', alignItems: 'center', gap: u(32), ...style }}>{children}</div>;
@@ -28,6 +28,58 @@ function Band({ children, style, className = '' }) {
 // The question in a frame like an old TV
 function Screen({ children, style }) {
   return <div style={{ ...card, border: `${u(14)} solid ${C.mustard}`, borderRadius: u(52), padding: `${u(26)} calc(var(--side) * .75)`, display: 'flex', flexDirection: 'column', gap: u(16), minWidth: 0, ...style }}>{children}</div>;
+}
+
+// The code stays in the corner during the whole game, for those who come late
+export function JoinCorner({ pin, qr, joinUrl }) {
+  return (
+    <div style={{ ...card, position: 'absolute', zIndex: 5, left: 'var(--side)', top: u(8), height: u(80), borderRadius: u(14), display: 'flex', alignItems: 'center', gap: u(12), padding: `${u(3)} ${u(18)} ${u(3)} ${u(3)}` }}>
+      <span style={{ background: '#fff', borderRadius: u(11), width: u(74), height: u(74), padding: u(2) }}>
+        {qr && <img src={qr} alt="QR-kod för att gå med" style={{ width: '100%', height: '100%', display: 'block' }} />}
+      </span>
+      <span style={{ display: 'flex', flexDirection: 'column', gap: u(5), whiteSpace: 'nowrap' }}>
+        <span style={{ ...big, fontSize: u(32), lineHeight: 1 }} aria-label={`Kod ${pin}`}>{pin.slice(0, 3)} {pin.slice(3)}</span>
+        <span className="qz-url" style={{ fontSize: u(17), fontWeight: 800, lineHeight: 1.1 }}>{joinUrl}</span>
+      </span>
+    </div>
+  );
+}
+
+// All players, to remove somebody. Two taps, because a mistake can't be undone.
+export function PlayerList({ players, chosen, onKick, onClose }) {
+  const [sure, setSure] = useState(chosen);
+  useEffect(() => {
+    const esc = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, []);
+  const small = { border: 'none', cursor: 'pointer', borderRadius: 999, padding: '9px 16px', fontSize: 16, fontWeight: 800, fontFamily: 'inherit', whiteSpace: 'nowrap' };
+  const list = [...players].sort((a, b) => (b.id === chosen) - (a.id === chosen) || a.name.localeCompare(b.name, 'sv'));
+  return (
+    <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 40, background: 'rgba(11,44,38,.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <div role="dialog" aria-modal="true" aria-label="Spelare" onClick={(e) => e.stopPropagation()} style={{ ...card, width: 520, maxWidth: '100%', maxHeight: '86vh', borderRadius: 24, padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <h2 style={{ ...big, fontSize: 26 }}>Spelare ({players.length})</h2>
+          <button autoFocus onClick={onClose} style={{ ...small, background: C.sand, color: C.ink }}>Stäng</button>
+        </div>
+        <div className="qz-scroll">
+          {list.length === 0 && <p style={{ fontSize: 18, margin: '8px 0' }}>Inga spelare är med.</p>}
+          {list.map((p) => (
+            <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '9px 2px', borderTop: `1px solid ${C.sand}`, fontSize: 19, fontWeight: 700 }}>
+              <Avatar avatar={p.avatar} initial={p.initial} color={p.color} size={36} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={oneLine}>{p.name}</div>
+                {(!p.connected || p.waiting) && <div style={{ fontSize: 15, fontWeight: 600, color: C.brown }}>{p.connected ? 'Väntar på att få börja' : 'Frånkopplad'}</div>}
+              </div>
+              {sure === p.id
+                ? <><button onClick={() => setSure(null)} style={{ ...small, background: C.sand, color: C.ink }}>Ångra</button><button onClick={() => onKick(p.id)} style={{ ...small, background: C.red, color: '#fff' }}>Ja, ta bort</button></>
+                : <button onClick={() => setSure(p.id)} aria-label={`Ta bort ${p.name}`} style={{ ...small, background: 'transparent', color: C.red, boxShadow: `inset 0 0 0 2px ${C.red}` }}>Ta bort</button>}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
 }
 const Paused = () => <span role="status" style={{ background: C.red, color: '#fff', borderRadius: 999, padding: '.35em .8em', fontSize: u(18), fontWeight: 800 }}>Pausad</span>;
 
@@ -132,9 +184,10 @@ function OrderResults({ question, distribution }) {
   );
 }
 
-export function HostLobby({ pin, joinUrl, players, quiz, quizzes, notice, onPickQuiz, onStart, qr }) {
+export function HostLobby({ pin, joinUrl, players, quiz, quizzes, notice, onPickQuiz, onStart, onPlayer, qr }) {
   const n = players.length;
-  const ready = n > 0 && quiz.id;
+  const here = players.filter((p) => p.connected).length;
+  const ready = here > 0 && quiz.id;
   const s = n <= 8 ? 30 : n <= 16 ? 24 : n <= 28 ? 18 : 15;
   return (
     <>
@@ -161,23 +214,23 @@ export function HostLobby({ pin, joinUrl, players, quiz, quizzes, notice, onPick
         </div>
         <div className="qz-qr" style={{ position: 'relative', width: u(320), paddingBottom: u(18), display: 'flex', flexDirection: 'column', alignItems: 'center', gap: u(12) }}>
           <div style={{ background: '#fff', borderRadius: u(20), padding: u(10), width: u(222), height: u(222) }}>
-            {qr && <img src={qr} alt="QR-kod för att gå med" style={{ width: '100%', height: '100%', display: 'block', imageRendering: 'pixelated' }} />}
+            {qr && <img src={qr} alt="QR-kod för att gå med" style={{ width: '100%', height: '100%', display: 'block' }} />}
           </div>
           <div style={{ fontSize: fit(joinUrl, [[24, 22], [34, 19], [999, 16]]), fontWeight: 800, textAlign: 'center', lineHeight: 1.25, overflowWrap: 'anywhere' }}>Skanna eller gå till<br />{joinUrl}</div>
         </div>
       </div>
       <Band className="qz-panel" style={{ borderTop: `${u(14)} solid ${C.mustard}`, minHeight: u(226) }}>
-        <div style={{ ...big, fontSize: u(38), lineHeight: 1.1, whiteSpace: 'nowrap' }}>{n} i<br />panelen</div>
+        <div style={{ ...big, fontSize: u(38), lineHeight: 1.1, whiteSpace: 'nowrap' }}>{here} i<br />panelen</div>
         <div className="qz-scroll" style={{ flex: 1, display: 'flex', flexWrap: 'wrap', gap: u(s / 2.6), maxHeight: u(200), alignContent: 'safe center', padding: u(4) }}>
           {n === 0 && <span style={{ fontSize: u(26), fontWeight: 600 }}>Väntar på att spelare ansluter…</span>}
           {players.map((p) => (
-            <div key={p.id} style={{ ...card, display: 'inline-flex', alignItems: 'center', gap: u(s * 0.35), borderRadius: u(s * 0.4), padding: `${u(s * 0.3)} ${u(s * 0.6)} ${u(s * 0.3)} ${u(s * 0.35)}`, fontSize: u(s), fontWeight: 800, lineHeight: 1.2, animation: 'qzPop .42s cubic-bezier(.2,1.3,.4,1) both' }}>
+            <button key={p.id} onClick={() => onPlayer(p.id)} title={`Ta bort ${p.name}`} style={{ ...card, border: 'none', cursor: 'pointer', opacity: p.connected ? 1 : .55, display: 'inline-flex', alignItems: 'center', gap: u(s * 0.35), borderRadius: u(s * 0.4), padding: `${u(s * 0.3)} ${u(s * 0.6)} ${u(s * 0.3)} ${u(s * 0.35)}`, fontSize: u(s), fontWeight: 800, lineHeight: 1.2, animation: 'qzPop .42s cubic-bezier(.2,1.3,.4,1) both' }}>
               <Avatar avatar={p.avatar} initial={p.initial} color={p.color} size={u(s * 1.3)} />
-              {p.name}
-            </div>
+              {p.name}{!p.connected && <span style={{ fontSize: '.7em', fontWeight: 700 }}>frånkopplad</span>}
+            </button>
           ))}
         </div>
-        <button onClick={onStart} disabled={!ready} style={{ ...button, fontSize: u(32), lineHeight: 1.2, height: u(138), padding: `0 ${u(28)}`, opacity: ready ? 1 : .5, animation: n > 0 ? 'qzBreathe 2.6s ease-in-out infinite' : 'none' }}>Starta<br />spelet</button>
+        <button onClick={onStart} disabled={!ready} style={{ ...button, fontSize: u(32), lineHeight: 1.2, height: u(138), padding: `0 ${u(28)}`, opacity: ready ? 1 : .5, animation: ready ? 'qzBreathe 2.6s ease-in-out infinite' : 'none' }}>Starta<br />spelet</button>
       </Band>
     </>
   );
@@ -333,7 +386,7 @@ export function HostResults({ question, distribution, leaderboard, onNext, isLas
   const list = guesses || [];
   return (
     <>
-      <Stage style={{ paddingBottom: u(16) }}>
+      <Stage style={{ paddingBottom: u(4) }}>
         <div style={{ display: 'flex', gap: u(16), alignItems: 'center', marginBottom: u(14) }}>
           <h1 style={{ ...big, fontSize: fit(question.text, [[50, 38], [90, 30], [999, 25]]), lineHeight: 1.16 }}>{question.text}</h1>
           {question.double && <DoubleBadge size={u(20)} />}
@@ -389,7 +442,7 @@ export function HostResults({ question, distribution, leaderboard, onNext, isLas
           </div>
         </div>
       </Stage>
-      <Band className="qz-next" style={{ justifyContent: 'flex-end', paddingBottom: u(20) }}>
+      <Band className="qz-next" style={{ justifyContent: 'flex-end', paddingTop: u(8), paddingBottom: u(16) }}>
         <button onClick={onNext} style={{ ...button, fontSize: u(28), padding: `${u(11)} ${u(30)}` }}>{isLast ? 'Visa vinnaren' : 'Nästa fråga'}</button>
       </Band>
     </>

@@ -66,7 +66,7 @@ function answerFor(shown, right) {
 before(async () => {
   server = spawn(process.execPath, ['server.js'], {
     cwd: ROOT,
-    env: { ...process.env, NODE_ENV: 'development', PORT, REDIS_URL: '', MQ_REDIS_MOCK: '1', ADMIN_PASSWORD: PASSWORD },
+    env: { ...process.env, NODE_ENV: 'development', PORT, REDIS_URL: '', MQ_REDIS_MOCK: '1', ADMIN_PASSWORD: PASSWORD, MQ_PLAYER_GRACE_MS: '2500' },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   await new Promise((resolve, reject) => {
@@ -358,6 +358,115 @@ describe('Mild Quiz', { concurrency: true }, () => {
     host.emit('host:start');
     await sleep(1000);
     assert.ok(!old.log.some((e) => e.event === 'game:countdown'));
+  });
+
+  test('den som kommer sent är med från nästa fråga och börjar på 0 poäng', async () => {
+    const { host, players: [first], pin } = await lobby(['Först']);
+    host.emit('host:start');
+    const one = await waitFor(first, 'game:question');
+    const late = connect();
+    const joined = await ask(late, 'player:join', { pin, name: 'Sen' });
+    assert.equal(joined.waitsFor, 'question');
+    assert.equal((await ask(late, 'player:answer', { key: one.key, answer: answerFor(one, true) })).ok, false, 'får inte svara på en fråga som redan pågår');
+    await sleep(200);
+    assert.ok(!late.log.some((e) => e.event === 'game:question'));
+    // en låst mobil ändrar inte vad den sena väntar på
+    late.disconnect();
+    const again = connect();
+    assert.equal((await ask(again, 'player:rejoin', { pin, token: joined.token })).waitsFor, 'question');
+    // den som väntar räknas inte, så frågan tar slut när den första har svarat
+    await ask(first, 'player:answer', { key: one.key, answer: answerFor(one, true) });
+    const results = await waitFor(host, 'game:results', undefined, 1500);
+    assert.deepEqual(results.leaderboard.map((p) => p.name), ['Först']);
+    await sleep(200);
+    assert.ok(!again.log.some((e) => ['game:question', 'you:result'].includes(e.event)));
+
+    host.emit('host:next');
+    const two = await waitFor(again, 'game:question', (q) => q.qIndex === 1);
+    await ask(again, 'player:answer', { key: two.key, answer: answerFor(two, true) });
+    await ask(first, 'player:answer', { key: two.key, answer: answerFor(two, false) });
+    const { leaderboard } = await waitFor(host, 'game:results', (r) => r.qIndex === 1);
+    const mine = await waitFor(again, 'you:result');
+    assert.equal(leaderboard.find((p) => p.name === 'Sen').score, mine.points);
+
+    host.emit('host:next');
+    await waitFor(first, 'game:preview', (q) => q.qIndex === 2);
+    const justInTime = connect();
+    assert.equal((await ask(justInTime, 'player:join', { pin, name: 'Precis' })).waitsFor, null);
+    await waitFor(justInTime, 'game:question', (q) => q.qIndex === 2);
+
+    host.emit('host:end');
+    await waitFor(host, 'game:over');
+    const after = connect();
+    assert.equal((await ask(after, 'player:join', { pin, name: 'Nästa omgång' })).waitsFor, 'game');
+    await waitFor(host, 'room:players', (d) => d.players.length === 4);
+    host.log = [];
+    host.emit('host:restart');
+    const { players } = await waitFor(host, 'room:players');
+    assert.deepEqual(players.map((p) => [p.score, p.waiting]), Array(4).fill([0, false]));
+  });
+
+  test('"Spela igen" tar bara med dem som är kvar', async () => {
+    const { host, players: [stays, locked, gone], pin } = await lobby(['Kvar', 'Låst', 'Hemma']);
+    host.emit('host:start');
+    await waitFor(host, 'game:question');
+    locked.disconnect(); gone.disconnect();
+    await sleep(200);
+    host.emit('host:end');
+    await waitFor(host, 'game:over');
+    host.log = [];
+    host.emit('host:restart');
+    const { players } = await waitFor(host, 'room:players');
+    assert.deepEqual(players.map((p) => p.connected), [true, false, false], 'syns som frånkopplade en stund');
+    assert.ok((await ask(connect(), 'player:rejoin', { pin, token: locked.token })).ok);
+    await waitFor(host, 'room:players', (d) => d.players.map((p) => p.name).join() === 'Kvar,Låst', 5000);
+    const back = connect();
+    assert.equal((await ask(back, 'player:rejoin', { pin, token: gone.token })).joinAgain, true);
+    assert.ok((await ask(back, 'player:join', { pin, name: 'Hemma' })).ok, 'kan gå med igen med samma namn');
+    assert.ok(stays.connected);
+  });
+
+  test('den som är borta när spelet startar är inte med förrän den kommer tillbaka', async () => {
+    const { host, players: [here, away], pin } = await lobby(['Här', 'Borta']);
+    away.disconnect();
+    await waitFor(host, 'room:players', (d) => d.players.some((p) => !p.connected));
+    host.emit('host:start');
+    await waitFor(here, 'game:question');
+    await sleep(2700); // tas inte bort medan spelet pågår
+    host.emit('host:reveal');
+    assert.deepEqual((await waitFor(host, 'game:results')).leaderboard.map((p) => p.name), ['Här']);
+    const back = connect();
+    assert.equal((await ask(back, 'player:rejoin', { pin, token: away.token })).waitsFor, 'question');
+    host.emit('host:next');
+    await waitFor(back, 'game:question', (q) => q.qIndex === 1);
+  });
+
+  test('värden kan ta bort en spelare', async () => {
+    const { host, players: [good, bad], pin } = await lobby(['Snäll', 'Busig']);
+    good.emit('host:kick', { id: bad.playerId });
+    await sleep(200);
+    assert.ok(!bad.log.some((e) => e.event === 'you:removed'), 'en spelare kan inte ta bort någon');
+    host.emit('host:start');
+    const shown = await waitFor(good, 'game:question');
+    await ask(good, 'player:answer', { key: shown.key, answer: answerFor(shown, true) });
+    host.emit('host:kick', { id: bad.playerId });
+    await waitFor(bad, 'you:removed');
+    const { leaderboard } = await waitFor(host, 'game:results', undefined, 1500); // väntar inte på den borttagna
+    assert.deepEqual(leaderboard.map((p) => p.name), ['Snäll']);
+    host.emit('host:next');
+    await waitFor(good, 'game:question', (q) => q.qIndex === 1);
+    assert.ok(!bad.log.some((e) => e.data?.qIndex === 1));
+    assert.equal((await ask(bad, 'player:rejoin', { pin, token: bad.token })).joinAgain, true);
+  });
+
+  test('en anslutning ger en spelare', async () => {
+    const { host, players: [player], pin } = await lobby(['En']);
+    const same = await ask(player, 'player:join', { pin, name: 'En' });
+    assert.equal(same.playerId, player.playerId, 'dubbeltryck ger samma spelare');
+    assert.ok((await ask(player, 'player:join', { pin, name: 'Två' })).error);
+    assert.ok((await ask(host, 'player:join', { pin, name: 'Värd' })).error);
+    for (let i = 0; i < 40; i++) assert.ok((await ask(connect(), 'player:join', { pin, name: `Kollega ${i}` })).ok, 'många från samma kontor får vara med');
+    await waitFor(host, 'room:players', (d) => d.players.length === 41);
   });
 
   test('spelare kan inte styra spelet', async () => {

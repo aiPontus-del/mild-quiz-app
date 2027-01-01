@@ -72,11 +72,12 @@ function AvatarPicker({ avatar, setAvatar }) {
 
 const field = { width: '100%', padding: '16px 18px', borderRadius: 16, border: 'none', background: C.cream, color: C.ink, fontSize: 21, fontWeight: 800, textAlign: 'center' };
 
-export function PlayerJoin({ onJoin, error, initialPin }) {
+export function PlayerJoin({ onJoin, error, initialPin, initialName }) {
   const [pin, setPin] = useState(initialPin || '');
-  const [name, setName] = useState('');
+  const [name, setName] = useState(initialName || '');
   const [avatar, setAvatar] = useState(null);
   useEffect(() => { if (initialPin) setPin(initialPin); }, [initialPin]);
+  useEffect(() => { if (initialName) setName((n) => n || initialName); }, [initialName]);
   return (
     <Phone>
       <div className="qz-hero">
