@@ -676,6 +676,7 @@ export function HostResults({ question, distribution, leaderboard, teams, mode, 
                 <span className="mono" style={{ fontWeight: 800 }}>{points(p.score)}</span>
               </div>
             ))}
+            {teams && teams.length === 1 && <p style={{ margin: `${u(8)} 0 0`, fontSize: u(18), fontWeight: 700, lineHeight: 1.3 }}>Bara ett lag har spelare. Byt lag på någon under 👥.</p>}
             {star && (
               <div style={{ marginTop: u(8), paddingTop: u(12), borderTop: `${u(3)} solid ${C.mustard}`, fontSize: u(19), fontWeight: 700 }}>
                 <div style={{ marginBottom: u(6) }}>Bästa spelare just nu</div>
