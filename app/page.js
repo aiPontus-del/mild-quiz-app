@@ -78,6 +78,7 @@ function PlayerInner() {
     if (s.connected) onConnect(); else s.on('connect', onConnect);
 
     s.on('room:setup', (d) => setSetup(d));
+    s.on('you:in', applyJoined); // joined late and has a team now
     s.on('you:team', (d) => { me.current.team = d.team; setTeam(d.team); setChoosing(false); });
     s.on('game:countdown', () => { setLobby(false); setWaitsFor(null); setPaused(false); setPhase('waiting'); });
     s.on('game:preview', (data) => { if (data.type === 'map') loadMap().catch(() => {}); setWaitsFor(null); setQ(data); clearAnswer(); setPaused(false); setPhase('preview'); });
@@ -103,7 +104,7 @@ function PlayerInner() {
     });
     s.on('you:removed', () => { clearSession(); clearAnswer(); setPaused(false); setWaitsFor(null); setError('Värden tog bort dig från spelet'); setPhase('join'); });
     s.on('host:left', () => { clearSession(); setError('Värden avslutade spelet'); setPhase('join'); });
-    return () => { s.off('connect', onConnect); ['room:setup', 'you:team', 'game:countdown', 'game:preview', 'game:question', 'you:locked', 'game:paused', 'game:resumed', 'you:result', 'game:over', 'room:reset', 'room:cleared', 'you:removed', 'host:left'].forEach((e) => s.off(e)); };
+    return () => { s.off('connect', onConnect); ['room:setup', 'you:in', 'you:team', 'game:countdown', 'game:preview', 'game:question', 'you:locked', 'game:paused', 'game:resumed', 'you:result', 'game:over', 'room:reset', 'room:cleared', 'you:removed', 'host:left'].forEach((e) => s.off(e)); };
   }, []);
 
   useEffect(() => {
@@ -133,7 +134,9 @@ function PlayerInner() {
   const you = we ? 'Ni' : 'Du';
   const myTeam = setup.mode === 'teams' && team != null ? TEAMS[team] : null;
   if (phase === 'join') return <Center><PlayerJoin onJoin={join} error={error} initialPin={again.pin || initialPin} initialName={again.name} /></Center>;
-  if (phase === 'waiting' && lobby && setup.mode === 'teams' && (!myTeam || choosing)) return <Center><PlayerTeams sizes={setup.sizes || []} team={team} onPick={(t) => getSocket().emit('player:team', { team: t }, () => setChoosing(false))} /></Center>;
+  // Joined during the game: choose a team before anything else, whatever the others are doing
+  const noTeam = setup.mode === 'teams' && !myTeam;
+  if ((noTeam && phase !== 'over') || (phase === 'waiting' && lobby && myTeam && choosing)) return <Center><PlayerTeams sizes={setup.sizes || []} team={team} late={!lobby} onPick={(t) => getSocket().emit('player:team', { team: t }, () => setChoosing(false))} /></Center>;
   const waiting = { name, avatar, we, team: myTeam };
   if (paused && (phase === 'waiting' || phase === 'preview')) return <Center><PlayerWaiting {...waiting} title="Pausad" subtitle={waitsFor === 'question' ? `Spelet fortsätter snart. ${you} är med från nästa fråga.` : 'Spelet fortsätter snart.'} /></Center>;
   const late = waitsFor === 'game' ? `Spelet är snart slut. ${you} är med i nästa omgång.` : waitsFor ? `${you} är med från nästa fråga. Titta på storbilden så länge.` : null;
@@ -142,10 +145,11 @@ function PlayerInner() {
   if (phase === 'question') return <Center><PlayerAnswer qKey={q.key} qLabel={`Fråga ${q.qIndex + 1} · ${myTeam ? `${myTeam.emoji} ` : ''}${name}`} timeLeft={timeLeft} locked={locked} sending={sending} paused={paused} type={q.type} choiceCount={(q.choices || []).length} choices={q.choices} min={q.min} max={q.max} unit={q.unit} area={q.area} double={q.double} onSubmit={submit} /></Center>;
   if (phase === 'results') return <Center><PlayerFeedback {...result} we={we} /></Center>;
   if (phase === 'over') {
-    const nth = place && !waitsFor && (place.rank === 1
+    const next = waitsFor || noTeam; // never got to play
+    const nth = place && !next && (place.rank === 1
       ? `${myTeam ? 'Ditt lag' : 'Ni'} ${place.shared ? 'delar segern' : 'vann'}! 🏆`
       : `${myTeam ? 'Ditt lag' : 'Ni'} kom på ${place.shared ? 'delad ' : ''}plats ${place.rank}`);
-    return <Center><PlayerWaiting {...waiting} title={nth || 'Spelet är slut'} subtitle={waitsFor ? `${you} är med i nästa omgång.` : `Tack för att ${you.toLowerCase()} spelade! Kolla storbilden för vinnaren.`} /></Center>;
+    return <Center><PlayerWaiting {...waiting} title={nth || 'Spelet är slut'} subtitle={next ? `${you} är med i nästa omgång.` : `Tack för att ${you.toLowerCase()} spelade! Kolla storbilden för vinnaren.`} /></Center>;
   }
   return null;
 }

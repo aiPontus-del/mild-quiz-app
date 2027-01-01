@@ -145,8 +145,9 @@ Värden väljer spelsätt i lobbyn. Det ligger i `room.mode` och går bara att �
 - `teams`: lag med var sin mobil. Spelaren har `team` (platsen i `TEAMS`), och lagets poäng ligger i
   `room.teams`, inte hos spelarna. Efter varje fråga får laget snittet av medlemmarnas poäng, avrundat.
   Den som var ansluten när frågan började räknas, även utan svar. Den som var frånkopplad räknas bara om
-  svaret kom in. Lag utan spelare är inte med. Den som inte valt lag vid start, eller kommer sent, hamnar i
-  det minsta laget.
+  svaret kom in. Lag utan spelare är inte med. Den som inte valt lag vid start hamnar i det minsta laget.
+  Den som kommer sent väljer själv, även ett lag utan spelare, och är inte med i spelet förrän det är gjort
+  (`mustChoose`). Värden kan välja åt den under 👥. Ett lag som väntar på sin första fråga syns med 0 poäng.
 - `shared`: lag med en mobil. Varje spelare är ett lag. Tiden gånger `room.timeFactor` (1 om värden inte väljer längre), och rätt svar ger
   1 000 poäng oavsett tid. Sviter och närhetspoäng fungerar som vanligt.
 
@@ -273,7 +274,7 @@ npm test
 Testerna startar en lokal server med låtsas-Redis och spelar riktiga omgångar på ungefär 30
 sekunder. De rör inte produktion. Stäng `npm run dev` först, eftersom båda använder `.next`.
 
-Resultatet ska vara 38 godkända och 0 underkända.
+Resultatet ska vara 41 godkända och 0 underkända.
 
 Testerna täcker servern, inte utseendet. Prova ändringar i gränssnittet med ett värdfönster och
 minst två spelare, varav en på en riktig mobil.

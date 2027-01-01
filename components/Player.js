@@ -117,11 +117,12 @@ const TeamTag = ({ team, size = 20 }) => (
   </span>
 );
 
-export function PlayerTeams({ sizes, team, onPick }) {
+export function PlayerTeams({ sizes, team, late, onPick }) {
   return (
     <Phone>
       <div className="qz-answer">
-        <h1 style={{ ...title, fontSize: 28, margin: '4px 0 14px', textAlign: 'center' }}>Välj lag</h1>
+        <h1 style={{ ...title, fontSize: 28, margin: `4px 0 ${late ? 4 : 14}px`, textAlign: 'center' }}>Välj lag</h1>
+        {late && <p style={{ fontSize: 17, lineHeight: 1.35, margin: '0 0 12px', textAlign: 'center' }}>Spelet är i gång. Du är med så snart du har valt.</p>}
         <div className="qz-teams">
           {sizes.map((n, i) => (
             <button key={i} className="qz-press" onClick={() => onPick(i)} aria-pressed={team === i}
