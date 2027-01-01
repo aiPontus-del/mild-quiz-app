@@ -41,7 +41,7 @@ export default function HostPage() {
   const [players, setPlayers] = useState([]);
   const [photos, setPhotos] = useState({}); // player id -> selfie, sent once per player
   const [notice, setNotice] = useState('');
-  const [setup, setSetup] = useState({ mode: 'solo', timeFactor: 2, sizes: null }); // see lib/teams.js
+  const [setup, setSetup] = useState({ mode: 'solo', timeFactor: 1, sizes: null }); // see lib/teams.js
   const [phase, setPhase] = useState('lobby');
   const [count, setCount] = useState(3);
   const [q, setQ] = useState({ qIndex: 0, total: 0, text: '', choices: [], type: 'single', timeLimit: 20, endsAt: 0, image: null, video: null, double: false });
@@ -78,7 +78,7 @@ export default function HostPage() {
       if (res && res.standby) return;
       setMovedTo(false);
       if (res && res.ok) { if (res.phase === 'lobby') setPhase('lobby'); applyMeta(res); }
-      else getSocket().emit('host:create', {}, (r) => { if (r && r.ok) { setPhase('lobby'); setPlayers([]); setSetup({ mode: 'solo', timeFactor: 2, sizes: null }); applyMeta(r); } });
+      else getSocket().emit('host:create', {}, (r) => { if (r && r.ok) { setPhase('lobby'); setPlayers([]); setSetup({ mode: 'solo', timeFactor: 1, sizes: null }); applyMeta(r); } });
     });
   }
   function applyMeta(res) {
