@@ -272,9 +272,11 @@ export function HostLobby({ pin, joinUrl, players, quiz, quizzes, notice, setup,
           </div>
           {notice && <div role="alert" style={{ background: C.red, color: '#fff', borderRadius: u(14), padding: `${u(10)} ${u(18)}`, fontSize: u(22), fontWeight: 700 }}>{notice}</div>}
           <div style={{ display: 'flex', flexDirection: 'column', gap: u(14), alignItems: 'flex-start' }}>
-            <h2 style={{ margin: 0, fontSize: u(32), lineHeight: 1.1, fontWeight: 800 }}>Skriv koden i mobilen</h2>
+            <div style={{ display: 'flex', alignItems: 'center', gap: u(18) }}>
+              <h2 style={{ margin: 0, fontSize: u(32), lineHeight: 1.1, fontWeight: 800 }}>Skriv koden i mobilen</h2>
+              <CopyLinkButton pin={pin} />
+            </div>
             <Flips text={`${pin.slice(0, 3)} ${pin.slice(3)}`} label={`Kod ${pin}`} w={90} unit={(n) => `calc(var(--pin) * ${n})`} />
-            <CopyLinkButton pin={pin} />
           </div>
         </div>
         <div className="qz-qr" style={{ position: 'relative', width: u(320), paddingBottom: u(18), display: 'flex', flexDirection: 'column', alignItems: 'center', gap: u(12) }}>
