@@ -554,8 +554,8 @@ describe('Mild Quiz', { concurrency: true }, () => {
   test('paus, selfies och det senaste läget finns kvar i databasen', async () => {
     const code = `
       const store = require('./lib/store.js');
-      const p = { id: 'a', name: 'A', avatar: 'data:image/jpeg;base64,AAAA', score: 0 };
-      const room = { pin: '123456', quiz: { id: 'x' }, phase: 'question', players: new Map([['a', p]]), answers: new Map(), paused: true, pausedRemaining: 7000 };
+      const p = { id: 'a', name: 'A', avatar: 'data:image/jpeg;base64,AAAA', score: 0, team: 0, here: 'k' };
+      const room = { pin: '123456', quiz: { id: 'x' }, mode: 'teams', timeFactor: 3, teams: [{ score: 5, points: 5 }], phase: 'question', players: new Map([['a', p]]), answers: new Map(), paused: true, pausedRemaining: 7000 };
       (async () => {
         store.savePhoto(room.pin, 'a', p.avatar);
         for (let i = 1; i <= 20; i++) { p.score = i; store.save(room); }
@@ -572,6 +572,7 @@ describe('Mild Quiz', { concurrency: true }, () => {
     const { saved, left } = JSON.parse(out.split('SVAR')[1]);
     assert.equal(saved.paused, true);
     assert.equal(saved.pausedRemaining, 7000);
+    assert.deepEqual([saved.mode, saved.timeFactor, saved.teams, saved.players[0].team, saved.players[0].here], ['teams', 3, [{ score: 5, points: 5 }], 0, 'k']);
     assert.equal(saved.players[0].score, 20);
     assert.equal(saved.players[0].avatar, 'data:image/jpeg;base64,AAAA');
     assert.equal(left, 0, 'ett borttaget rum kommer inte tillbaka');
@@ -644,5 +645,127 @@ describe('Mild Quiz', { concurrency: true }, () => {
     assert.match(check({ ...single, type: 'blur' }), /suddig/);
     assert.equal(check({ ...single, type: 'blur', image: '/x.jpg' }), null);
     assert.equal(normQuestion({ ...single, timeLimit: -5 }).timeLimit, 5, 'gamla quiz med orimlig tid går att spela');
+  });
+
+  // ---- lag ----
+  const setUp = async (host, setup) => { await sleep(100); host.log = []; host.emit('host:setup', setup); return waitFor(host, 'room:setup'); };
+  const last = (s, event) => s.log.filter((e) => e.event === event).at(-1)?.data;
+
+  test('lag med var sin mobil: laget får snittet, och bara de som är med räknas', async () => {
+    const { host, players: [a, b, c, d], pin } = await lobby(['A', 'B', 'C', 'D']);
+    assert.deepEqual((await setUp(host, { mode: 'teams', teams: 3 })).sizes, [0, 0, 0]);
+    for (const [s, team] of [[a, 0], [b, 0], [c, 1]]) assert.ok((await ask(s, 'player:team', { team })).ok);
+    for (const team of [3, -1, '0', 'length', null]) assert.equal((await ask(a, 'player:team', { team })).ok, false);
+    a.emit('host:team', { id: c.playerId, team: 0 }); // en spelare kan inte flytta andra
+    await ask(d, 'player:team', { team: 'random' });
+    assert.equal(last(d, 'you:team').team, 2, 'slumpen väljer det minsta laget');
+    host.emit('host:team', { id: d.playerId, team: 1 });
+    await waitFor(d, 'you:team', (x) => x.team === 1);
+
+    // ett svar saknas: 0 poäng för den spelaren
+    host.emit('host:start');
+    const round = async (i, answers) => {
+      const shown = await waitFor(a, 'game:question', (q) => q.qIndex === i);
+      for (const [s, right] of answers) assert.ok((await ask(s, 'player:answer', { key: shown.key, answer: answerFor(shown, right) })).ok);
+      return shown;
+    };
+    const results = async (i) => { host.emit('host:reveal'); const r = await waitFor(host, 'game:results', (x) => x.qIndex === i); await sleep(100); return r; };
+    await round(0, [[a, true], [c, true], [d, true]]);
+    const one = await results(0);
+    const pts = (s) => last(s, 'you:result').points;
+    const team = (r, id) => r.teams.find((t) => t.id === id);
+    assert.deepEqual(one.teams.map((t) => t.id), [1, 0], 'ett tomt lag är inte med');
+    assert.equal(team(one, 0).points, Math.round(pts(a) / 2));
+    assert.equal(team(one, 1).points, Math.round((pts(c) + pts(d)) / 2));
+    assert.deepEqual([last(b, 'you:result').team.id, last(b, 'you:result').team.rank], [0, 2]);
+
+    // B:s mobil dör under frågan: kostar den frågan men inte nästa
+    host.emit('host:next');
+    await round(1, [[a, true]]);
+    b.disconnect();
+    await sleep(100);
+    assert.equal(team(await results(1), 0).points, Math.round(pts(a) / 2));
+    host.emit('host:next');
+    // en sen spelare hamnar i det lag som har minst folk kvar och räknas från nästa fråga
+    await waitFor(a, 'game:question', (q) => q.qIndex === 2);
+    const late = connect();
+    const res = await ask(late, 'player:join', { pin, name: 'Sen' });
+    assert.deepEqual([res.team, res.waitsFor, res.lobby], [0, 'question', false]);
+    assert.equal((await ask(late, 'player:team', { team: 1 })).ok, false, 'lag byts bara före start');
+    await round(2, [[a, true]]);
+    const three = await results(2);
+    assert.equal(team(three, 0).points, pts(a));
+    // en borttagen spelare tar inte med sig lagets poäng
+    const before = team(three, 1).score;
+    host.emit('host:kick', { id: c.playerId });
+    host.emit('host:kick', { id: d.playerId });
+    await waitFor(d, 'you:removed');
+    host.emit('host:end');
+    const over = await waitFor(host, 'game:over');
+    assert.equal(over.podium.find((t) => t.id === 1).score, before);
+    assert.deepEqual(over.best.map((p) => p.name), ['A']);
+    assert.deepEqual(over.places.map((p) => p.rank), [1, 2]);
+
+    // Spela igen: lagen är kvar men börjar om på 0
+    host.log = [];
+    host.emit('host:restart');
+    const { players } = await waitFor(host, 'room:players');
+    assert.deepEqual(players.map((p) => [p.name, p.team, p.score]), [['A', 0, 0], ['B', 0, 0], ['Sen', 0, 0]]);
+    assert.ok((await ask(late, 'player:team', { team: 1 })).ok);
+    host.emit('host:start');
+    await waitFor(late, 'game:question', (q) => q.qIndex === 0);
+    host.emit('host:reveal');
+    const fresh = await waitFor(host, 'game:results', (r) => r.qIndex === 0);
+    assert.deepEqual(fresh.teams.map((t) => [t.score, t.rank]), [[0, 1], [0, 1]], 'lika poäng ger samma plats');
+  });
+
+  test('lag som försvinner eller inte har valts fylls på jämnt', async () => {
+    const { host, players, pin } = await lobby(['A', 'B', 'C', 'D', 'E', 'F']);
+    await setUp(host, { mode: 'teams', teams: 6 });
+    for (const [i, s] of players.slice(0, 4).entries()) await ask(s, 'player:team', { team: i + 2 });
+    assert.deepEqual((await setUp(host, { teams: 2 })).sizes, [2, 2]);
+    for (const bad of [{ teams: 1 }, { teams: 7 }, { teams: 2.5 }, { mode: 'x' }, { timeFactor: 9 }]) {
+      const { mode, sizes, timeFactor } = await setUp(host, bad);
+      assert.deepEqual([mode, sizes.length, timeFactor], ['teams', 2, 2]);
+    }
+    const again = connect();
+    players[0].disconnect();
+    assert.notEqual((await ask(again, 'player:rejoin', { pin, token: players[0].token })).team, null, 'laget finns kvar efter återanslutning');
+    players[1].emit('host:setup', { mode: 'solo' });
+    host.log = [];
+    host.emit('host:start');
+    await waitFor(host, 'game:question');
+    const list = last(host, 'room:players').players;
+    assert.deepEqual([0, 1].map((t) => list.filter((p) => p.team === t).length), [3, 3]);
+    host.log = [];
+    host.emit('host:setup', { mode: 'solo' });
+    await sleep(200);
+    assert.ok(!host.log.some((e) => e.event === 'room:setup'), 'spelsättet ändras bara i lobbyn');
+  });
+
+  test('lag med en mobil: dubbel tid, inga poäng för snabbhet och delad seger', async () => {
+    const { host, players: [person], pin } = await lobby(['Anna']);
+    assert.equal((await ask(connect(), 'room:info', { pin })).mode, 'solo');
+    await setUp(host, { mode: 'shared' });
+    assert.equal((await waitFor(person, 'room:cleared')).why, 'shared');
+    assert.equal((await ask(connect(), 'room:info', { pin })).mode, 'shared');
+    const [fast, slow] = [connect(), connect()];
+    for (const [s, name] of [[fast, 'Snabb'], [slow, 'Sen']]) assert.ok((await ask(s, 'player:join', { pin, name })).ok);
+    host.emit('host:start');
+    for (let i = 0; i < blandat.questions.length; i++) {
+      const shown = await waitFor(fast, 'game:question', (q) => q.qIndex === i);
+      assert.equal(shown.timeLimit, 2 * (blandat.questions[i].timeLimit || 20));
+      await ask(fast, 'player:answer', { key: shown.key, answer: answerFor(shown, true) });
+      await sleep(700);
+      await ask(slow, 'player:answer', { key: shown.key, answer: answerFor(shown, true) });
+      await waitFor(host, 'game:results', (r) => r.qIndex === i);
+      await sleep(50);
+      assert.equal(last(slow, 'you:result').points, last(fast, 'you:result').points, shown.type);
+      assert.equal(last(slow, 'you:result').base, 1000, shown.type);
+      host.emit('host:next');
+    }
+    const over = await waitFor(host, 'game:over');
+    assert.deepEqual(over.podium.map((t) => t.rank), [1, 1]);
+    assert.deepEqual(over.best, []);
   });
 });

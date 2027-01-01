@@ -4,6 +4,7 @@ import { Arch, Avatar, DoubleBadge, Flips, Media, Shape, u } from './ui';
 import WorldMap, { Pin } from './WorldMap';
 import { SHAPES, YES_NO } from '@/lib/game';
 import { BRAND, C, DISPLAY } from '@/lib/brand';
+import { MIN_TEAMS, TIME_FACTORS, TEAMS, ranked } from '@/lib/teams';
 
 const big = { fontFamily: DISPLAY, fontWeight: 400, margin: 0 };
 const button = { ...big, border: 'none', cursor: 'pointer', background: C.mustard, color: C.ink, borderRadius: u(18), boxShadow: `0 ${u(8)} 0 ${C.mustardDark}`, whiteSpace: 'nowrap' };
@@ -46,8 +47,10 @@ export function JoinCorner({ pin, qr, joinUrl }) {
 }
 
 // All players, to remove somebody. Two taps, because a mistake can't be undone.
-export function PlayerList({ players, chosen, onKick, onClose }) {
-  const [sure, setSure] = useState(chosen);
+export function PlayerList({ players, chosen, setup, onKick, onTeam, onClose }) {
+  const teams = setup.mode === 'teams' ? setup.sizes : null;
+  const what = setup.mode === 'shared' ? 'Lag' : 'Spelare';
+  const [sure, setSure] = useState(teams ? null : chosen);
   useEffect(() => {
     const esc = (e) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', esc);
@@ -57,13 +60,13 @@ export function PlayerList({ players, chosen, onKick, onClose }) {
   const list = [...players].sort((a, b) => (b.id === chosen) - (a.id === chosen) || a.name.localeCompare(b.name, 'sv'));
   return (
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 40, background: 'rgba(11,44,38,.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div role="dialog" aria-modal="true" aria-label="Spelare" onClick={(e) => e.stopPropagation()} style={{ ...card, width: 520, maxWidth: '100%', maxHeight: '86vh', borderRadius: 24, padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div role="dialog" aria-modal="true" aria-label={what} onClick={(e) => e.stopPropagation()} style={{ ...card, width: 520, maxWidth: '100%', maxHeight: '86vh', borderRadius: 24, padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <h2 style={{ ...big, fontSize: 26 }}>Spelare ({players.length})</h2>
+          <h2 style={{ ...big, fontSize: 26 }}>{what} ({players.length})</h2>
           <button autoFocus onClick={onClose} style={{ ...small, background: C.sand, color: C.ink }}>Stäng</button>
         </div>
         <div className="qz-scroll">
-          {list.length === 0 && <p style={{ fontSize: 18, margin: '8px 0' }}>Inga spelare är med.</p>}
+          {list.length === 0 && <p style={{ fontSize: 18, margin: '8px 0' }}>{setup.mode === 'shared' ? 'Inga lag är med.' : 'Inga spelare är med.'}</p>}
           {list.map((p) => (
             <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '9px 2px', borderTop: `1px solid ${C.sand}`, fontSize: 19, fontWeight: 700 }}>
               <Avatar avatar={p.avatar} initial={p.initial} color={p.color} size={36} />
@@ -71,6 +74,13 @@ export function PlayerList({ players, chosen, onKick, onClose }) {
                 <div style={oneLine}>{p.name}</div>
                 {(!p.connected || p.waiting) && <div style={{ fontSize: 15, fontWeight: 600, color: C.brown }}>{p.connected ? 'Väntar på att få börja' : 'Frånkopplad'}</div>}
               </div>
+              {teams && sure !== p.id && (
+                <select aria-label={`Lag för ${p.name}`} value={p.team ?? ''} onChange={(e) => onTeam(p.id, Number(e.target.value))}
+                  style={{ ...small, padding: '9px 8px', borderRadius: 12, maxWidth: 190, minWidth: 0, background: p.team == null ? C.sand : TEAMS[p.team].color, color: p.team == null ? C.ink : TEAMS[p.team].fg }}>
+                  {p.team == null && <option value="">Välj lag…</option>}
+                  {teams.map((_, i) => <option key={i} value={i} style={{ background: C.cream, color: C.ink }}>{TEAMS[i].emoji} {TEAMS[i].name}</option>)}
+                </select>
+              )}
               {sure === p.id
                 ? <><button onClick={() => setSure(null)} style={{ ...small, background: C.sand, color: C.ink }}>Ångra</button><button onClick={() => onKick(p.id)} style={{ ...small, background: C.red, color: '#fff' }}>Ja, ta bort</button></>
                 : <button onClick={() => setSure(p.id)} aria-label={`Ta bort ${p.name}`} style={{ ...small, background: 'transparent', color: C.red, boxShadow: `inset 0 0 0 2px ${C.red}` }}>Ta bort</button>}
@@ -157,6 +167,7 @@ function MapResults({ area, answer, place, guesses }) {
 }
 
 const guessText = (g, unit) => `${g.guess}${unit ? ` ${unit}` : ''}`;
+const TeamMark = ({ id }) => (id == null ? null : <span title={TEAMS[id].name}> {TEAMS[id].emoji}</span>);
 function GuessRow({ g, first, children, delay = 0 }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: u(12), background: first ? C.mustard : C.cream, color: C.ink, borderRadius: u(14), padding: `${u(8)} ${u(16)}`, fontSize: u(22), fontWeight: 700, minWidth: 0, animation: 'qzRise .35s ease both', animationDelay: `${delay}ms` }}>
@@ -184,11 +195,64 @@ function OrderResults({ question, distribution }) {
   );
 }
 
-export function HostLobby({ pin, joinUrl, players, quiz, quizzes, notice, onPickQuiz, onStart, onPlayer, qr }) {
+const MODE_NAMES = [['solo', 'Alla mot alla'], ['teams', 'Lag med var sin mobil'], ['shared', 'Lag med en mobil']];
+const TIME_NAMES = { 1: 'Vanlig tid', 2: 'Dubbel tid', 3: 'Tredubbel tid' };
+
+// How we play. What only matters in one of the ways is shown only there.
+function ModePicker({ setup, onSetup }) {
+  const pick = { ...card, fontFamily: 'inherit', fontWeight: 800, fontSize: `max(14px, ${u(18)})`, padding: `${u(7)} ${u(10)}`, borderRadius: u(12), border: 'none', cursor: 'pointer' };
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: u(10) }}>
+      <div role="group" aria-label="Spelsätt" style={{ display: 'flex', background: C.deep, borderRadius: u(14), padding: u(4), gap: u(4) }}>
+        {MODE_NAMES.map(([mode, label]) => {
+          const on = setup.mode === mode;
+          return <button key={mode} aria-pressed={on} onClick={() => !on && onSetup({ mode })} style={{ border: 'none', cursor: 'pointer', borderRadius: u(11), padding: `${u(7)} ${u(13)}`, fontSize: `max(12px, ${u(18)})`, lineHeight: 1.2, fontWeight: 800, background: on ? C.mustard : 'transparent', color: on ? C.ink : C.cream }}>{label}</button>;
+        })}
+      </div>
+      {setup.mode === 'teams' && (
+        <select aria-label="Antal lag" value={setup.sizes.length} onChange={(e) => onSetup({ teams: Number(e.target.value) })} style={pick}>
+          {TEAMS.slice(MIN_TEAMS - 1).map((_, i) => <option key={i} value={i + MIN_TEAMS}>{i + MIN_TEAMS} lag</option>)}
+        </select>
+      )}
+      {setup.mode === 'shared' && (
+        <select aria-label="Svarstid" value={setup.timeFactor} onChange={(e) => onSetup({ timeFactor: Number(e.target.value) })} style={pick}>
+          {TIME_FACTORS.map((f) => <option key={f} value={f}>{TIME_NAMES[f]}</option>)}
+        </select>
+      )}
+    </div>
+  );
+}
+
+// The teams in the lobby with their players
+function LobbyTeams({ players, sizes, onPlayer }) {
+  const name = (p) => (
+    <button key={p.id} onClick={() => onPlayer(p.id)} title={`Flytta eller ta bort ${p.name}`} style={{ ...card, border: 'none', cursor: 'pointer', opacity: p.connected ? 1 : .55, display: 'inline-flex', alignItems: 'center', gap: u(5), borderRadius: u(8), padding: `${u(3)} ${u(8)} ${u(3)} ${u(4)}`, fontSize: `max(11px, ${u(16)})`, fontWeight: 800, lineHeight: 1.2, maxWidth: '100%', animation: 'qzPop .42s cubic-bezier(.2,1.3,.4,1) both' }}>
+      <Avatar avatar={p.avatar} initial={p.initial} color={p.color} size={u(21)} /><span style={oneLine}>{p.name}</span>
+    </button>
+  );
+  const group = { display: 'flex', flexWrap: 'wrap', gap: u(5), alignContent: 'flex-start' };
+  const undecided = players.filter((p) => p.team == null);
+  return (
+    <div className="qz-scroll" style={{ flex: 1, minWidth: 0, maxHeight: u(214), display: 'flex', flexDirection: 'column', gap: u(8) }}>
+      {undecided.length > 0 && <div style={{ ...group, alignItems: 'center' }}><span style={{ fontSize: u(17), fontWeight: 700 }}>Väljer lag:</span>{undecided.map(name)}</div>}
+      <div className="qz-lobby-teams" style={{ gap: u(8), '--teams': sizes.length > 4 ? 3 : sizes.length }}>
+        {sizes.map((n, i) => (
+          <div key={i} style={{ background: TEAMS[i].color, color: TEAMS[i].fg, borderRadius: u(14), padding: u(8), minWidth: 0 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: u(6), fontSize: `max(12px, ${u(18)})`, fontWeight: 800, marginBottom: u(6) }}><span style={oneLine}>{TEAMS[i].emoji} {TEAMS[i].name}</span><span>{n}</span></div>
+            <div style={group}>{players.filter((p) => p.team === i).map(name)}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function HostLobby({ pin, joinUrl, players, quiz, quizzes, notice, setup, onSetup, onPickQuiz, onStart, onPlayer, qr }) {
+  const shared = setup.mode === 'shared';
   const n = players.length;
   const here = players.filter((p) => p.connected).length;
   const ready = here > 0 && quiz.id;
-  const s = n <= 8 ? 30 : n <= 16 ? 24 : n <= 28 ? 18 : 15;
+  const s = n <= (shared ? 4 : 8) ? 30 : n <= (shared ? 9 : 16) ? 24 : n <= 28 ? 18 : 15; // teams have longer names
   return (
     <>
       <div className="qz-lobby" style={{ minHeight: u(470) }}>
@@ -204,12 +268,15 @@ export function HostLobby({ pin, joinUrl, players, quiz, quizzes, notice, onPick
               </select>
               <a href="/admin" target="mild-admin" style={quiet}>Skapa eller redigera</a>
             </div>
+            <ModePicker setup={setup} onSetup={onSetup} />
           </div>
           {notice && <div role="alert" style={{ background: C.red, color: '#fff', borderRadius: u(14), padding: `${u(10)} ${u(18)}`, fontSize: u(22), fontWeight: 700 }}>{notice}</div>}
           <div style={{ display: 'flex', flexDirection: 'column', gap: u(14), alignItems: 'flex-start' }}>
-            <h2 style={{ margin: 0, fontSize: u(32), lineHeight: 1.1, fontWeight: 800 }}>Skriv koden i mobilen</h2>
+            <div style={{ display: 'flex', alignItems: 'center', gap: u(18) }}>
+              <h2 style={{ margin: 0, fontSize: u(32), lineHeight: 1.1, fontWeight: 800 }}>Skriv koden i mobilen</h2>
+              <CopyLinkButton pin={pin} />
+            </div>
             <Flips text={`${pin.slice(0, 3)} ${pin.slice(3)}`} label={`Kod ${pin}`} w={90} unit={(n) => `calc(var(--pin) * ${n})`} />
-            <CopyLinkButton pin={pin} />
           </div>
         </div>
         <div className="qz-qr" style={{ position: 'relative', width: u(320), paddingBottom: u(18), display: 'flex', flexDirection: 'column', alignItems: 'center', gap: u(12) }}>
@@ -220,9 +287,10 @@ export function HostLobby({ pin, joinUrl, players, quiz, quizzes, notice, onPick
         </div>
       </div>
       <Band className="qz-panel" style={{ borderTop: `${u(14)} solid ${C.mustard}`, minHeight: u(226) }}>
-        <div style={{ ...big, fontSize: u(38), lineHeight: 1.1, whiteSpace: 'nowrap' }}>{here} i<br />panelen</div>
+        <div style={{ ...big, fontSize: u(38), lineHeight: 1.1, whiteSpace: 'nowrap' }}>{shared ? <>{here} lag<br />är med</> : <>{here} i<br />panelen</>}</div>
+        {setup.mode === 'teams' ? <LobbyTeams players={players} sizes={setup.sizes} onPlayer={onPlayer} /> : (
         <div className="qz-scroll" style={{ flex: 1, display: 'flex', flexWrap: 'wrap', gap: u(s / 2.6), maxHeight: u(200), alignContent: 'safe center', padding: u(4) }}>
-          {n === 0 && <span style={{ fontSize: u(26), fontWeight: 600 }}>Väntar på att spelare ansluter…</span>}
+          {n === 0 && <span style={{ fontSize: u(26), fontWeight: 600 }}>{shared ? 'Väntar på lag. En i varje lag går med.' : 'Väntar på att spelare ansluter…'}</span>}
           {players.map((p) => (
             <button key={p.id} onClick={() => onPlayer(p.id)} title={`Ta bort ${p.name}`} style={{ ...card, border: 'none', cursor: 'pointer', opacity: p.connected ? 1 : .55, display: 'inline-flex', alignItems: 'center', gap: u(s * 0.35), borderRadius: u(s * 0.4), padding: `${u(s * 0.3)} ${u(s * 0.6)} ${u(s * 0.3)} ${u(s * 0.35)}`, fontSize: u(s), fontWeight: 800, lineHeight: 1.2, animation: 'qzPop .42s cubic-bezier(.2,1.3,.4,1) both' }}>
               <Avatar avatar={p.avatar} initial={p.initial} color={p.color} size={u(s * 1.3)} />
@@ -230,6 +298,7 @@ export function HostLobby({ pin, joinUrl, players, quiz, quizzes, notice, onPick
             </button>
           ))}
         </div>
+        )}
         <button onClick={onStart} disabled={!ready} style={{ ...button, fontSize: u(32), lineHeight: 1.2, height: u(138), padding: `0 ${u(28)}`, opacity: ready ? 1 : .5, animation: ready ? 'qzBreathe 2.6s ease-in-out infinite' : 'none' }}>Starta<br />spelet</button>
       </Band>
     </>
@@ -382,8 +451,15 @@ function ChoiceResults({ question, distribution }) {
   );
 }
 
-export function HostResults({ question, distribution, leaderboard, onNext, isLast, answer, unit, guesses }) {
+// A team as somebody on the lists and on the podium
+const asPlayer = (t) => ({ ...t, avatar: TEAMS[t.id].emoji, bg: TEAMS[t.id].color });
+const points = (n) => n.toLocaleString('sv-SE');
+
+export function HostResults({ question, distribution, leaderboard, teams, mode, onNext, isLast, answer, unit, guesses }) {
   const list = guesses || [];
+  // teams that have the same points share the place
+  const top = teams ? teams.map(asPlayer) : mode === 'shared' ? ranked(leaderboard) : leaderboard;
+  const star = teams && leaderboard[0]?.score > 0 ? leaderboard[0] : null;
   return (
     <>
       <Stage style={{ paddingBottom: u(4) }}>
@@ -399,7 +475,7 @@ export function HostResults({ question, distribution, leaderboard, onNext, isLas
                 {list.slice(0, 3).map((g, i) => (
                   <GuessRow key={g.id} g={g} first={i === 0}>
                     <div style={{ minWidth: 0, fontSize: u(20), lineHeight: 1.2 }}>
-                      <div style={oneLine}>{g.name}</div>
+                      <div style={oneLine}>{g.name}<TeamMark id={g.team} /></div>
                       <div style={{ fontWeight: 600 }}>{g.dist === 0 ? 'Mitt i prick!' : `${g.dist.toLocaleString('sv-SE')} km`}</div>
                     </div>
                   </GuessRow>
@@ -417,7 +493,7 @@ export function HostResults({ question, distribution, leaderboard, onNext, isLas
               </div>
               {list.slice(0, 5).map((g, i) => (
                 <GuessRow key={g.id} g={g} first={i === 0} delay={i * 80}>
-                  <span style={{ ...oneLine, flex: 1 }}>{g.name}</span>
+                  <span style={{ ...oneLine, flex: 1 }}>{g.name}<TeamMark id={g.team} /></span>
                   <span className="mono" style={{ whiteSpace: 'nowrap' }}>{guessText(g, unit)}</span>
                   <span className="mono" style={{ fontWeight: 600, fontSize: u(19), minWidth: u(110), textAlign: 'right', whiteSpace: 'nowrap' }}>{g.dist === 0 ? 'mitt i prick!' : `${g.dist} ifrån`}</span>
                 </GuessRow>
@@ -428,17 +504,30 @@ export function HostResults({ question, distribution, leaderboard, onNext, isLas
             <ChoiceResults question={question} distribution={distribution} />
           )}
 
-          <div className="qz-scroll" style={{ background: C.mid, borderRadius: u(24), padding: `${u(18)} ${u(22)}`, maxHeight: u(425) }}>
-            <h2 style={{ ...big, margin: `0 0 ${u(8)}`, fontSize: u(28) }}>Topplista</h2>
-            {leaderboard.map((p, i) => (
-              <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: u(10), padding: `${u(8)} 0`, borderTop: i ? `1px solid ${C.ground}` : 'none', fontSize: u(22), fontWeight: 700 }}>
-                <span className="mono" style={{ width: u(28), flex: 'none' }}>{i + 1}</span>
-                <Avatar avatar={p.avatar} initial={p.initial} color={p.color} size={u(32)} />
-                <span style={{ ...oneLine, flex: 1 }}>{p.name}</span>
+          <div className="qz-scroll" style={{ background: C.mid, borderRadius: u(24), padding: `${u(18)} ${u(22)}`, maxHeight: u(teams ? 470 : 425) }}>
+            <h2 style={{ ...big, margin: `0 0 ${u(8)}`, fontSize: u(28) }}>{mode === 'solo' ? 'Topplista' : 'Lagställning'}</h2>
+            {top.map((p, i) => (
+              <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: u(10), padding: `${u(teams ? 2 : 8)} 0`, borderTop: i ? `1px solid ${C.ground}` : 'none', fontSize: u(22), fontWeight: 700 }}>
+                <span className="mono" style={{ width: u(28), flex: 'none' }}>{p.rank || i + 1}</span>
+                <Avatar avatar={p.avatar} initial={p.initial} color={p.color} bg={p.bg} size={u(32)} />
+                <div style={{ flex: 1, minWidth: 0, lineHeight: 1.15 }}>
+                  <div style={oneLine}>{p.name}</div>
+                  {teams && <div className="mono" style={{ fontSize: u(16), fontWeight: 600, color: C.soft }}>+{points(p.points)}</div>}
+                </div>
                 {p.streak > 1 && <span title={`${p.streak} rätt i rad`} style={{ fontSize: u(18), whiteSpace: 'nowrap' }}>🔥{p.streak}</span>}
-                <span className="mono" style={{ fontWeight: 800 }}>{p.score.toLocaleString('sv-SE')}</span>
+                <span className="mono" style={{ fontWeight: 800 }}>{points(p.score)}</span>
               </div>
             ))}
+            {star && (
+              <div style={{ marginTop: u(8), paddingTop: u(12), borderTop: `${u(3)} solid ${C.mustard}`, fontSize: u(19), fontWeight: 700 }}>
+                <div style={{ marginBottom: u(6) }}>Bästa spelare just nu</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: u(10), fontSize: u(21) }}>
+                  <Avatar avatar={star.avatar} initial={star.initial} color={star.color} size={u(32)} />
+                  <span style={{ ...oneLine, flex: 1 }}>{star.name}<TeamMark id={star.team} /></span>
+                  <span className="mono" style={{ fontWeight: 800 }}>{points(star.score)}</span>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </Stage>
@@ -449,14 +538,18 @@ export function HostResults({ question, distribution, leaderboard, onNext, isLas
   );
 }
 
-export function HostWinner({ podium, onRestart, onNewGame }) {
-  const [first] = podium;
+export function HostWinner({ podium: list, more = [], best = [], mode, onRestart, onNewGame }) {
+  const podium = mode === 'teams' ? list.map(asPlayer) : list;
+  const first = podium[0];
+  const winners = [...podium, ...more].filter((p) => p.rank === 1); // no ranks in solo
+  const draw = winners.length > 1;
   const place = [
     { h: 206, bg: C.mustard, fg: C.ink },
     { h: 174, bg: C.blue, fg: '#fff' },
     { h: 150, bg: C.red, fg: '#fff' },
   ];
-  const name = first ? first.name : '';
+  const name = draw ? 'Delad seger!' : first ? first.name : '';
+  const heading = draw ? name : first ? `${name} tog det!` : 'Spelet är slut';
   return (
     <>
       <div style={{ flex: 1, position: 'relative', overflow: 'hidden', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'space-between', paddingTop: 'var(--win-top)', gap: u(16) }}>
@@ -465,19 +558,30 @@ export function HostWinner({ podium, onRestart, onNewGame }) {
           <span key={i} aria-hidden="true" style={{ position: 'absolute', top: -20, left: `${(i * 7) % 100}%`, width: u(12), height: u(20), background: SHAPES[i % 4].color, animation: `qzConfetti ${2 + (i % 5) * .4}s linear ${i * .15}s infinite` }} />
         ))}
         <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: u(16) }}>
-          <h1 style={{ ...big, fontSize: fit(name, [[8, 54], [12, 42], [999, 28]]), lineHeight: 1.1, textAlign: 'center', maxWidth: '96vw', animation: 'qzPop .5s ease .95s both' }}>{first ? `${name} tog det!` : 'Spelet är slut'}</h1>
+          <h1 style={{ ...big, fontSize: fit(name, [[8, 54], [12, 42], [999, 28]]), lineHeight: 1.1, textAlign: 'center', maxWidth: '96vw', animation: 'qzPop .5s ease .95s both' }}>{heading}</h1>
           {first && (
-            <div style={{ borderRadius: '50%', border: `${u(10)} solid ${C.cream}`, animation: 'qzPop .5s ease .8s both' }}>
-              <Avatar avatar={first.avatar} initial={first.initial} color={first.color} size={u(140)} />
+            <div style={{ display: 'flex', gap: u(14) }}>
+              {(draw ? winners.slice(0, 3) : [first]).map((p) => (
+                <div key={p.id} style={{ borderRadius: '50%', border: `${u(10)} solid ${C.cream}`, animation: 'qzPop .5s ease .8s both' }}>
+                  <Avatar avatar={p.avatar} initial={p.initial} color={p.color} bg={p.bg} size={u(best.length || more.length ? 104 : 140)} />
+                </div>
+              ))}
             </div>
           )}
+          {best.length > 0 && (
+            <div style={{ ...card, display: 'flex', alignItems: 'center', gap: u(12), borderRadius: 999, padding: `${u(8)} ${u(22)} ${u(8)} ${u(10)}`, fontSize: u(23), fontWeight: 800, maxWidth: '96vw', animation: 'qzPop .5s ease 1.2s both' }}>
+              {best.slice(0, 3).map((p) => <Avatar key={p.id} avatar={p.avatar} initial={p.initial} color={p.color} size={u(40)} />)}
+              <span style={{ minWidth: 0, lineHeight: 1.2 }}>Kvällens bästa spelare: {best.slice(0, 3).map((p) => p.name).join(', ')}{best.length > 3 ? ` och ${best.length - 3} till` : ''}, {points(best[0].score)} poäng</span>
+            </div>
+          )}
+          {more.length > 0 && <div style={{ ...card, borderRadius: u(20), padding: `${u(6)} ${u(18)}`, fontSize: u(21), fontWeight: 800, textAlign: 'center', maxWidth: '90vw' }}>Också på plats {more[0].rank}: {more.map((p) => p.name).join(', ')}</div>}
         </div>
         <div style={{ position: 'relative', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: u(12) }}>
           {[1, 0, 2].filter((i) => podium[i]).map((i) => {
-            const p = podium[i], s = place[i];
+            const p = podium[i], s = place[p.rank ? p.rank - 1 : i];
             return (
               <div key={p.id} className="qz-step" style={{ width: u(300), height: u(s.h), background: s.bg, color: s.fg, borderRadius: `${u(18)} ${u(18)} 0 0`, padding: `${u(18)} ${u(12)} 0`, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: u(12), animation: 'qzRise .5s ease both', animationDelay: `${(2 - i) * 250}ms` }}>
-                <span style={{ ...big, ...oneLine, maxWidth: '100%', fontSize: `max(12px, ${fit(p.name, [[8, 36], [12, 28], [999, 21]])})`, lineHeight: 1.2 }}>{i + 1}. {p.name}</span>
+                <span style={{ ...big, ...(mode === 'solo' ? oneLine : { textAlign: 'center', overflowWrap: 'anywhere' }), maxWidth: '100%', fontSize: `max(12px, ${fit(p.name, mode === 'solo' ? [[8, 36], [12, 28], [999, 21]] : [[7, 36], [10, 28], [999, 21]])})`, lineHeight: 1.2 }}>{p.rank || i + 1}. {p.name}</span>
                 <Flips text={p.score.toLocaleString('sv-SE')} label={`${p.score} poäng`} w={42} unit={u} />
               </div>
             );
