@@ -147,7 +147,7 @@ function Notice({ icon, heading, text }) {
     </div>
   );
 }
-const Paused = () => <Notice icon="⏸" heading="Pausad" text="Värden har pausat spelet" />;
+const Paused = () => <Notice icon="⏸" heading="Pausad" text="Spelet fortsätter snart" />;
 const Locked = ({ sending }) => (sending
   ? <Notice icon="…" heading="Skickar svar" text="Vänta kvar på den här skärmen" />
   : <Notice icon="✓" heading="Svar låst" text="Väntar på de andra spelarna" />);

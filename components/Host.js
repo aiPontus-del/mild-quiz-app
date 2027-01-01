@@ -236,6 +236,38 @@ export function HostLobby({ pin, joinUrl, players, quiz, quizzes, notice, onPick
   );
 }
 
+// Everybody has left or been removed, or has lost the connection. Covers the game, which is paused.
+export function HostEmpty({ pin, qr, joinUrl, players, onContinue, onEnd }) {
+  const here = players.filter((p) => p.connected);
+  const lost = players.length > 0 && !here.length;
+  const [heading, text] = here.length
+    ? [`${here.length} ${here.length === 1 ? 'ny spelare' : 'nya spelare'}`, 'Tryck på Fortsätt när alla är med.']
+    : lost
+      ? ['Ingen är ansluten', 'Spelet är pausat och poängen är kvar. Det fortsätter när någon är tillbaka.']
+      : ['Inga spelare kvar', 'Spelet är pausat. Gå med här, så är du med från nästa fråga.'];
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 15, overflow: 'auto', background: C.ground, display: 'flex', padding: `${u(96)} var(--side) ${u(24)}` }}>
+      <Screen style={{ flex: 1, margin: 'auto', alignItems: 'center', justifyContent: 'center', textAlign: 'center', gap: u(26), minHeight: '100%' }}>
+        <div role="status">
+          <h1 style={{ ...big, fontSize: u(50), lineHeight: 1.1 }}>{heading}</h1>
+          <p style={{ margin: `${u(12)} 0 0`, fontSize: u(25), fontWeight: 700, lineHeight: 1.3 }}>{text}</p>
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: u(36) }}>
+          <span style={{ background: '#fff', borderRadius: u(18), width: u(210), height: u(210), padding: u(8) }}>{qr && <img src={qr} alt="QR-kod för att gå med" style={{ width: '100%', height: '100%', display: 'block' }} />}</span>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: u(14) }}>
+            <span style={{ ...big, fontSize: u(84), lineHeight: 1, whiteSpace: 'nowrap' }} aria-label={`Kod ${pin}`}>{pin.slice(0, 3)} {pin.slice(3)}</span>
+            <span style={{ fontSize: u(26), fontWeight: 800, overflowWrap: 'anywhere' }}>{joinUrl}</span>
+          </div>
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: u(16) }}>
+          <button onClick={onEnd} style={{ ...quiet, background: 'transparent', color: C.ink, borderColor: C.ink, fontSize: `max(14px, ${u(22)})`, padding: `${u(13)} ${u(24)}` }}>Avsluta spelet</button>
+          {here.length > 0 && <button onClick={onContinue} style={{ ...button, fontSize: u(28), padding: `${u(14)} ${u(30)}` }}>Fortsätt</button>}
+        </div>
+      </Screen>
+    </div>
+  );
+}
+
 export function HostCountdown({ n, paused }) {
   return (
     <div style={{ flex: 1, position: 'relative', overflow: 'hidden', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: u(20) }}>

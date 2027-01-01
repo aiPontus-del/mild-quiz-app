@@ -108,7 +108,7 @@ function PlayerInner() {
   }
 
   if (phase === 'join') return <Center><PlayerJoin onJoin={join} error={error} initialPin={again.pin || initialPin} initialName={again.name} /></Center>;
-  if (paused && (phase === 'waiting' || phase === 'preview')) return <Center><PlayerWaiting name={name} avatar={avatar} title="Pausad" subtitle="Värden har pausat spelet…" /></Center>;
+  if (paused && (phase === 'waiting' || phase === 'preview')) return <Center><PlayerWaiting name={name} avatar={avatar} title="Pausad" subtitle={waitsFor === 'question' ? 'Spelet fortsätter snart. Du är med från nästa fråga.' : 'Spelet fortsätter snart.'} /></Center>;
   const late = waitsFor === 'game' ? 'Spelet är snart slut. Du är med i nästa omgång.' : waitsFor ? 'Du är med från nästa fråga. Titta på storbilden så länge.' : null;
   if (phase === 'waiting') return <Center><PlayerWaiting name={name} avatar={avatar} subtitle={late} /></Center>;
   if (phase === 'preview') return <Center><PlayerPreview qIndex={q.qIndex} total={q.total} double={q.double} /></Center>;

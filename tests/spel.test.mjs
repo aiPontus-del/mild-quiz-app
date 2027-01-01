@@ -459,6 +459,81 @@ describe('Mild Quiz', { concurrency: true }, () => {
     assert.equal((await ask(bad, 'player:rejoin', { pin, token: bad.token })).joinAgain, true);
   });
 
+  test('spelet väntar när alla spelare är borttagna', async () => {
+    const { host, players: [one, two], pin, token } = await lobby(['Ett', 'Två']);
+    host.emit('host:start');
+    await waitFor(one, 'game:question');
+    host.emit('host:kick', { id: one.playerId });
+    await waitFor(one, 'you:removed');
+    assert.ok(!host.log.some((e) => e.event === 'game:empty' && e.data.empty), 'en är kvar');
+    host.emit('host:kick', { id: two.playerId });
+    await waitFor(host, 'game:empty', (d) => d.empty, 1000);
+    await waitFor(host, 'game:paused', undefined, 1000);
+    host.emit('host:unpause'); // ingen att fortsätta med
+    await sleep(200);
+    assert.ok(!host.log.some((e) => e.event === 'game:resumed'));
+    const again = connect();
+    await ask(again, 'host:resume', { pin, token });
+    await waitFor(again, 'game:empty', (d) => d.empty, 1000);
+
+    const late = connect();
+    assert.equal((await ask(late, 'player:join', { pin, name: 'Ny' })).waitsFor, 'question');
+    await sleep(200);
+    assert.ok(!late.log.some((e) => e.event === 'game:countdown'), 'värden bestämmer när det fortsätter');
+    again.emit('host:unpause');
+    await waitFor(late, 'game:question', (q) => q.qIndex === 1);
+    await waitFor(again, 'game:empty', (d) => !d.empty, 1000);
+
+    // i resultatet, och när spelet avslutas i stället
+    again.emit('host:reveal');
+    await waitFor(again, 'game:results');
+    again.log = [];
+    again.emit('host:kick', { id: (await ask(late, 'player:join', { pin, name: 'Ny' })).playerId });
+    await waitFor(again, 'game:empty', (d) => d.empty, 1000);
+    again.emit('host:end');
+    assert.deepEqual((await waitFor(again, 'game:over')).podium, []);
+    await waitFor(again, 'game:empty', (d) => !d.empty, 1000);
+  });
+
+  test('tappar alla kontakten pausas spelet och fortsätter med poängen kvar', async () => {
+    const { host, players: [one], pin } = await lobby(['Ensam']);
+    host.emit('host:start');
+    const first = await waitFor(one, 'game:question');
+    await ask(one, 'player:answer', { key: first.key, answer: answerFor(first, true) });
+    const { score } = await waitFor(one, 'you:result');
+    host.emit('host:next');
+    const shown = await waitFor(one, 'game:question', (q) => q.qIndex === 1);
+    one.disconnect();
+    await sleep(1000);
+    assert.ok(!host.log.some((e) => e.event === 'game:paused'), 'ett kort avbrott märks inte');
+    await waitFor(host, 'game:empty', (d) => d.empty, 6000);
+    await sleep(1000);
+    const back = connect();
+    assert.ok((await ask(back, 'player:rejoin', { pin, token: one.token })).ok);
+    const { endsAt } = await waitFor(back, 'game:resumed', undefined, 1000);
+    assert.ok(endsAt > shown.endsAt + 800, 'tiden har stått still');
+    await waitFor(host, 'game:empty', (d) => !d.empty, 1000);
+    await ask(back, 'player:answer', { key: shown.key, answer: answerFor(shown, true) });
+    assert.ok((await waitFor(back, 'you:result')).score > score);
+  });
+
+  test('har värden pausat fortsätter spelet inte av sig självt', async () => {
+    const { host, players: [one], pin } = await lobby(['Ensam']);
+    host.emit('host:start');
+    await waitFor(one, 'game:question');
+    host.emit('host:pause');
+    await waitFor(one, 'game:paused');
+    one.disconnect();
+    await waitFor(host, 'game:empty', (d) => d.empty, 7000);
+    const back = connect();
+    await ask(back, 'player:rejoin', { pin, token: one.token });
+    await waitFor(host, 'game:empty', (d) => !d.empty, 1000);
+    await sleep(300);
+    assert.ok(!back.log.some((e) => e.event === 'game:resumed'));
+    host.emit('host:unpause');
+    await waitFor(back, 'game:resumed', undefined, 1000);
+  });
+
   test('en anslutning ger en spelare', async () => {
     const { host, players: [player], pin } = await lobby(['En']);
     const same = await ask(player, 'player:join', { pin, name: 'En' });
